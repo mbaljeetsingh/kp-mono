@@ -93,23 +93,35 @@ npx eas-cli submit --platform android --profile production --latest
   first `.aab` by hand in Play Console (Internal testing). After that,
   `submit` rolls builds out to the internal track, so testers get them without
   a trip to the console (`eas.json`). Production stays a manual promotion there.
+- **Xcode 27 by April 2027.** Build 10 (1.0.3) drew ITMS-90725: it was built
+  with the iOS 26.5 SDK, and from April 2027 uploads need the iOS 27 SDK. It is
+  a warning, not a rejection. `eas.json` sets no `image`, so SDK 57 builds on
+  Xcode 26.x. Don't fix it by pinning an Xcode 27 image on SDK 57 alone: Expo's
+  build-infrastructure page says apps built there launch on iOS 27 only with
+  the UIKit scene lifecycle (`ios.enableSceneSupport` in
+  `expo-build-properties`, which this app doesn't use). Do it with the SDK 58
+  upgrade, whose default image is Xcode 27, and check background audio, the
+  lock-screen controls and `/r/` links in TestFlight before production.
 
 ## The App Store listing, from the repo
 
 `apps/mobile/store.config.json` is the App Store listing: description,
-keywords, URLs, categories, age rating and review notes (EAS Metadata). Edit it
+keywords, URLs, categories and review notes (EAS Metadata). Edit it
 there, then push it to App Store Connect from `apps/mobile`:
 
 ```bash
-KP_REVIEW_PHONE="+91 …" npx eas-cli metadata:push
+KP_REVIEW_PHONE="+91 …" KP_REVIEW_DEMO_USERNAME="…" KP_REVIEW_DEMO_PASSWORD="…" npx eas-cli metadata:push
 ```
 
 `store.config.js` adds what cannot live in the JSON: the App Store version,
 read from `app.json` so it always matches the build, and the review contact's
 phone (which Apple requires and a public repo cannot hold), from the
-environment. For a new version, add `releaseNotes` (Apple shows none on 1.0). Screenshots
-and the App Privacy labels are not covered by EAS Metadata — set them in App
-Store Connect. Play has no equivalent; its listing is entered in Play Console
+environment. For a new version, add `releaseNotes` (Apple shows none on the first version, whatever its number — 1.0.3 for Kirtan Player). Screenshots,
+the App Privacy labels and the age rating are not covered by EAS Metadata — set
+them in App Store Connect. The age rating used to be in the JSON (`advisory`),
+but Apple's 2026 questions (social media, location sharing, dating) are
+required and eas-cli 27.11 cannot send them, so every push failed on that step
+(2026-11-28). Put it back once eas-cli sends `socialMedia`. Play has no equivalent; its listing is entered in Play Console
 from `listing.md`.
 
 ## Track strategy
