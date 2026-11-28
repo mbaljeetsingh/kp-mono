@@ -2,10 +2,13 @@
 
 ## Review notes (App Store Connect "App Review Information"; Play "App access" takes the same text)
 
-No demo account is needed for Apple: everything plays signed out, so
-`demoRequired` is false in `store.config.json` and reviewers create their own
-account to check deletion. Play's "App access" form asks the same; answer that
-all functionality is available without special access.
+Everything plays signed out, but Apple gets a demo account anyway (since the
+first submission, 2026-11-29) so a reviewer can check sync and deletion
+without making one. `demoRequired` is true in `store.config.json`; the
+username and password come from `KP_REVIEW_DEMO_USERNAME` and
+`KP_REVIEW_DEMO_PASSWORD` at push time, never the repo. Play's "App access"
+form asks the same; answer that all functionality is available without
+special access.
 
 > Kirtan Player streams recorded kirtan (Sikh devotional music) from the
 > public archive of the Shiromani Gurdwara Parbandhak Committee (sgpc.net),
