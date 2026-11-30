@@ -28,6 +28,8 @@ import { AuthDialog } from '~/components/AuthDialog';
 import { LanguageSelector } from '~/components/LanguageSelector';
 import { NewPlaylistDialog } from '~/components/NewPlaylistDialog';
 import { PlayerBar } from '~/components/PlayerBar';
+import { AppBanner } from '~/components/AppBanner';
+import { StoreBadges } from '~/components/StoreBadges';
 import { SearchField } from '~/components/SearchField';
 import { ThemeToggle } from '@kp/ui/app/theme-toggle';
 import { CONTRIBUTE_URL, GITHUB_URL, PRIVACY_URL } from '~/lib/links';
@@ -104,6 +106,10 @@ export function RootLayout() {
           {/* The player carries no editing UI: the archive grows in the
               workbench and the code grows on GitHub, so this is where it says so. */}
           <div className="mt-auto flex flex-col gap-2">
+            {/* Offers the app rather than asking for help, so it sits above the
+                ruled-off Contribute link, not in its stack. Phones get
+                AppBanner instead; this sidebar is hidden there. */}
+            <StoreBadges className="px-1" />
             {/*
               Ruled off above and below.
 
@@ -188,6 +194,7 @@ export function RootLayout() {
             <LanguageSelector />
           </div>
           <div className="mx-auto max-w-4xl px-4 py-4 sm:py-6">
+            <AppBanner />
             <Outlet />
           </div>
         </main>

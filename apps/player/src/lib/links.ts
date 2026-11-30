@@ -12,6 +12,10 @@
 export const GITHUB_URL = 'https://github.com/mbaljeetsingh/kp-mono';
 /** Static, in public/privacy — see the comment there. */
 export const PRIVACY_URL = '/privacy/';
+/** The native apps, for background audio and the lock screen. */
+export const PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=com.beejaysoft.kirtanplayer';
+export const APP_STORE_URL = 'https://apps.apple.com/app/id6820055345';
 export const CONTRIBUTE_URL = 'https://contribute.kirtanplayer.beejaysoft.com/';
 
 /**
