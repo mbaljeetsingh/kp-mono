@@ -62,8 +62,18 @@ export function AppBanner() {
         <p className="text-sm font-medium leading-tight">Kirtan Player app</p>
         <p className="text-xs leading-tight text-muted-foreground">Plays in the background</p>
       </div>
-      {STORES.filter((s) => store === 'both' || s.id === store).map(({ id, url, label }) => (
-        <a key={id} href={url} target="_blank" rel="noopener noreferrer" className={GET}>
+      {STORES.filter((s) => store === 'both' || s.id === store).map(({ id, url, label, alt }) => (
+        // aria-label: the visible "Get" doesn't say where it goes; a screen
+        // reader would otherwise announce just "Get, link". It starts with
+        // "Get" so voice control ("tap Get") still matches what's on screen.
+        <a
+          key={id}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Get: ${alt}`}
+          className={GET}
+        >
           {store === 'both' ? label : 'Get'}
         </a>
       ))}
