@@ -13,7 +13,8 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 
-import { APP_STORE_URL, PLAY_STORE_URL } from '~/lib/links';
+import { BrandMark } from '~/components/BrandMark';
+import { STORES } from '~/lib/links';
 
 const DISMISSED_KEY = 'kp:app-banner-dismissed';
 
@@ -56,22 +57,16 @@ export function AppBanner() {
 
   return (
     <div className="mb-4 flex items-center gap-3 rounded-xl border border-border bg-card p-3 sm:hidden">
-      <img src="/brand/logo-badge.svg" alt="" className="size-10 shrink-0 dark:hidden" />
-      <img src="/brand/logo-badge-dark.svg" alt="" className="hidden size-10 shrink-0 dark:block" />
+      <BrandMark className="size-10 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium leading-tight">Kirtan Player app</p>
         <p className="text-xs leading-tight text-muted-foreground">Plays in the background</p>
       </div>
-      {store !== 'android' && (
-        <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className={GET}>
-          {store === 'both' ? 'App Store' : 'Get'}
+      {STORES.filter((s) => store === 'both' || s.id === store).map(({ id, url, label }) => (
+        <a key={id} href={url} target="_blank" rel="noopener noreferrer" className={GET}>
+          {store === 'both' ? label : 'Get'}
         </a>
-      )}
-      {store !== 'ios' && (
-        <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" className={GET}>
-          {store === 'both' ? 'Play' : 'Get'}
-        </a>
-      )}
+      ))}
       <button
         type="button"
         onClick={close}
