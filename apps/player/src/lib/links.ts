@@ -12,6 +12,27 @@
 export const GITHUB_URL = 'https://github.com/mbaljeetsingh/kp-mono';
 /** Static, in public/privacy — see the comment there. */
 export const PRIVACY_URL = '/privacy/';
+/**
+ * The native apps, for background audio and the lock screen. One list so the
+ * sidebar badges and the phone banner cannot disagree about which stores exist.
+ * `label` is the short text button; `alt` is what the badge image says.
+ */
+export const STORES = [
+  {
+    id: 'ios',
+    label: 'App Store',
+    alt: 'Download on the App Store',
+    url: 'https://apps.apple.com/app/id6820055345',
+    badge: '/brand/badge-app-store.svg',
+  },
+  {
+    id: 'android',
+    label: 'Play',
+    alt: 'Get it on Google Play',
+    url: 'https://play.google.com/store/apps/details?id=com.beejaysoft.kirtanplayer',
+    badge: '/brand/badge-google-play.svg',
+  },
+] as const;
 export const CONTRIBUTE_URL = 'https://contribute.kirtanplayer.beejaysoft.com/';
 
 /**

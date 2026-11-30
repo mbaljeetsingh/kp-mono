@@ -28,6 +28,9 @@ import { AuthDialog } from '~/components/AuthDialog';
 import { LanguageSelector } from '~/components/LanguageSelector';
 import { NewPlaylistDialog } from '~/components/NewPlaylistDialog';
 import { PlayerBar } from '~/components/PlayerBar';
+import { BrandMark } from '~/components/BrandMark';
+import { AppBanner } from '~/components/AppBanner';
+import { StoreBadges } from '~/components/StoreBadges';
 import { SearchField } from '~/components/SearchField';
 import { ThemeToggle } from '@kp/ui/app/theme-toggle';
 import { CONTRIBUTE_URL, GITHUB_URL, PRIVACY_URL } from '~/lib/links';
@@ -68,8 +71,7 @@ export function RootLayout() {
       <div className="flex min-h-0 flex-1">
         <nav className="hidden w-56 shrink-0 flex-col gap-1 border-r border-border p-4 sm:flex">
           <Link to="/" className="mb-4 flex items-center gap-2">
-            <img src="/brand/logo-badge.svg" alt="" className="size-7 dark:hidden" />
-            <img src="/brand/logo-badge-dark.svg" alt="" className="hidden size-7 dark:block" />
+            <BrandMark className="size-7" />
             <span className="font-display text-lg font-semibold">Kirtan Player</span>
           </Link>
 
@@ -104,6 +106,10 @@ export function RootLayout() {
           {/* The player carries no editing UI: the archive grows in the
               workbench and the code grows on GitHub, so this is where it says so. */}
           <div className="mt-auto flex flex-col gap-2">
+            {/* Offers the app rather than asking for help, so it sits above the
+                ruled-off Contribute link, not in its stack. Phones get
+                AppBanner instead; this sidebar is hidden there. */}
+            <StoreBadges className="px-1" />
             {/*
               Ruled off above and below.
 
@@ -162,8 +168,7 @@ export function RootLayout() {
               // the content below it.
               className="flex items-center py-1.5 pr-2"
             >
-              <img src="/brand/logo-badge.svg" alt="" className="size-8 dark:hidden" />
-              <img src="/brand/logo-badge-dark.svg" alt="" className="hidden size-8 dark:block" />
+              <BrandMark className="size-8" />
             </Link>
 
             <div className="flex items-center gap-1">
@@ -188,6 +193,7 @@ export function RootLayout() {
             <LanguageSelector />
           </div>
           <div className="mx-auto max-w-4xl px-4 py-4 sm:py-6">
+            <AppBanner />
             <Outlet />
           </div>
         </main>
