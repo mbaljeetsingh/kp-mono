@@ -15,7 +15,9 @@ export const PRIVACY_URL = '/privacy/';
 /**
  * The native apps, for background audio and the lock screen. One list so the
  * sidebar badges and the phone banner cannot disagree about which stores exist.
- * `label` is the short text button; `alt` is what the badge image says.
+ * `label` is the short text button; `alt` is what the badge image says;
+ * `badgeWidth` is the official badge's width at 40px tall, so a row of them
+ * can share space in proportion and stay the same height.
  */
 export const STORES = [
   {
@@ -24,13 +26,15 @@ export const STORES = [
     alt: 'Download on the App Store',
     url: 'https://apps.apple.com/app/id6820055345',
     badge: '/brand/badge-app-store.svg',
+    badgeWidth: 120,
   },
   {
     id: 'android',
     label: 'Play',
     alt: 'Get it on Google Play',
     url: 'https://play.google.com/store/apps/details?id=com.beejaysoft.kirtanplayer',
-    badge: '/brand/badge-google-play.svg',
+    badge: '/brand/badge-google-play.png',
+    badgeWidth: 134,
   },
 ] as const;
 export const CONTRIBUTE_URL = 'https://contribute.kirtanplayer.beejaysoft.com/';
