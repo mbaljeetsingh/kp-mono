@@ -45,7 +45,7 @@ removed in `app.json`), advertising identifiers, purchases.
 - Collects data: **Yes** · Shares data: **No**
 - Encrypted in transit: **Yes** (HTTPS only)
 - Users can request deletion: **Yes** →
-  `https://kirtanplayer.beejaysoft.com/delete-account/`
+  `https://kirtanplayer.com/delete-account/`
 - Account creation: **Yes**, username and password; in-app deletion: Library
   → account button (top right) → Delete account.
 

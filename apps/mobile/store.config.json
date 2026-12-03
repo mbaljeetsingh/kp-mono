@@ -21,9 +21,10 @@
           "paath",
           "keertan"
         ],
-        "marketingUrl": "https://kirtanplayer.beejaysoft.com",
-        "supportUrl": "https://kirtanplayer.beejaysoft.com",
-        "privacyPolicyUrl": "https://kirtanplayer.beejaysoft.com/privacy/"
+        "marketingUrl": "https://kirtanplayer.com",
+        "supportUrl": "https://kirtanplayer.com",
+        "privacyPolicyUrl": "https://kirtanplayer.com/privacy/",
+        "releaseNotes": "Kirtan Player has moved to kirtanplayer.com. Shared shabad links now use the new address and open in the app."
       }
     },
     "review": {
@@ -31,7 +32,7 @@
       "lastName": "Singh",
       "email": "kirtanplayer@beejaysoft.com",
       "demoRequired": true,
-      "notes": "Kirtan Player streams recorded kirtan (Sikh devotional music) from the public archive of the Shiromani Gurdwara Parbandhak Committee (sgpc.net), the body that runs Sri Harmandir Sahib.\n\nNo sign-in is needed to review the app: everything plays signed out. An account only syncs saved shabads and playlists between devices. To check accounts, create one from Library > account button (top right) > Sign in > Create one.\n\n- Account deletion (5.1.1(v)): Library > account button (top right) > Delete account. Also described for people without the app at https://kirtanplayer.beejaysoft.com/delete-account/.\n- Background audio: playback continues with the screen locked (UIBackgroundModes audio), which is the point of a listening app.\n- Content: all audio is the SGPC's own public archive, streamed from sgpc.net; the app hosts none. There are no purchases and no ads."
+      "notes": "Kirtan Player streams recorded kirtan (Sikh devotional music) from the public archive of the Shiromani Gurdwara Parbandhak Committee (sgpc.net), the body that runs Sri Harmandir Sahib.\n\nNo sign-in is needed to review the app: everything plays signed out. An account only syncs saved shabads and playlists between devices. To check accounts, create one from Library > account button (top right) > Sign in > Create one.\n\n- Account deletion (5.1.1(v)): Library > account button (top right) > Delete account. Also described for people without the app at https://kirtanplayer.com/delete-account/.\n- Background audio: playback continues with the screen locked (UIBackgroundModes audio), which is the point of a listening app.\n- Content: all audio is the SGPC's own public archive, streamed from sgpc.net; the app hosts none. There are no purchases and no ads."
     }
   }
 }

@@ -13,8 +13,8 @@ description 80, full description 4000.
 | Apple primary category | Music                                                                             |
 | Apple secondary        | Lifestyle                                                                         |
 | Play category          | Music & Audio                                                                     |
-| Support URL            | `https://kirtanplayer.beejaysoft.com`                                             |
-| Privacy policy URL     | `https://kirtanplayer.beejaysoft.com/privacy/`                                    |
+| Support URL            | `https://kirtanplayer.com`                                                        |
+| Privacy policy URL     | `https://kirtanplayer.com/privacy/`                                               |
 | Support email          | `kirtanplayer@beejaysoft.com`                                                     |
 | Price                  | Free, no in-app purchases, no ads                                                 |
 

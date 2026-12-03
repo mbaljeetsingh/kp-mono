@@ -37,7 +37,7 @@ export const STORES = [
     badgeWidth: 134,
   },
 ] as const;
-export const CONTRIBUTE_URL = 'https://contribute.kirtanplayer.beejaysoft.com/';
+export const CONTRIBUTE_URL = 'https://contribute.kirtanplayer.com/';
 
 /**
  * BaniDB, through the dev proxy.

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Kirtan Player",
     "slug": "kirtan-player",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "kirtanplayer",
@@ -18,7 +18,7 @@
         "usesNonExemptEncryption": false
       },
       "appleTeamId": "QWB397TGN2",
-      "associatedDomains": ["applinks:kirtanplayer.beejaysoft.com"]
+      "associatedDomains": ["applinks:kirtanplayer.com", "applinks:kirtanplayer.beejaysoft.com"]
     },
     "android": {
       "adaptiveIcon": {
@@ -45,6 +45,11 @@
           "action": "VIEW",
           "autoVerify": true,
           "data": [
+            {
+              "scheme": "https",
+              "host": "kirtanplayer.com",
+              "pathPrefix": "/r/"
+            },
             {
               "scheme": "https",
               "host": "kirtanplayer.beejaysoft.com",
