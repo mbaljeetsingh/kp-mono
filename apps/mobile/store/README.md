@@ -12,12 +12,12 @@ for us (signing, native versioning).
 
 ## Public URLs
 
-| What           | URL                                                 | Source                                         |
-| -------------- | --------------------------------------------------- | ---------------------------------------------- |
-| Privacy policy | https://kirtanplayer.beejaysoft.com/privacy/        | `apps/player/public/privacy/index.html`        |
-| Delete account | https://kirtanplayer.beejaysoft.com/delete-account/ | `apps/player/public/delete-account/index.html` |
-| Support / site | https://kirtanplayer.beejaysoft.com                 |                                                |
-| Support email  | kirtanplayer@beejaysoft.com                         |                                                |
+| What           | URL                                      | Source                                         |
+| -------------- | ---------------------------------------- | ---------------------------------------------- |
+| Privacy policy | https://kirtanplayer.com/privacy/        | `apps/player/public/privacy/index.html`        |
+| Delete account | https://kirtanplayer.com/delete-account/ | `apps/player/public/delete-account/index.html` |
+| Support / site | https://kirtanplayer.com                 |                                                |
+| Support email  | kirtanplayer@beejaysoft.com              |                                                |
 
 Static pages, so a future landing page takes them over as files. Keep the URLs:
 both stores hold them.
@@ -60,7 +60,9 @@ both stores hold them.
 
 ## Shared links and the expo-audio patch
 
-- `/r/<id>` links open the app when it is installed. iOS checks
+- `/r/<id>` links open the app when it is installed, on kirtanplayer.com and
+  on the old kirtanplayer.beejaysoft.com (links shared before 1.0.4); app.json
+  lists both hosts, and the one Netlify site serves the files below on both. iOS checks
   `apps/player/public/.well-known/apple-app-site-association` on the live
   site (Universal Links). Android also needs
   `apps/player/public/.well-known/assetlinks.json`, which holds the SHA-256 of

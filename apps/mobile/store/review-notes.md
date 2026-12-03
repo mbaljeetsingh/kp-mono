@@ -23,7 +23,7 @@ special access.
 > - **Account deletion** (5.1.1(v)): Library → account button (top right) →
 >   Delete account. Also
 >   described for people without the app at
->   https://kirtanplayer.beejaysoft.com/delete-account/.
+>   https://kirtanplayer.com/delete-account/.
 > - **Background audio**: playback continues with the screen locked
 >   (UIBackgroundModes audio), which is the point of a listening app.
 > - **Content**: all audio is the SGPC's own public archive, streamed from
@@ -37,6 +37,6 @@ special access.
 - News app: **No**
 - Content rating (IARC): music, no user-generated content in the app
 - Data safety: from [privacy-answers.md](./privacy-answers.md)
-- Account deletion URL: `https://kirtanplayer.beejaysoft.com/delete-account/`
+- Account deletion URL: `https://kirtanplayer.com/delete-account/`
 - Foreground service (media playback): Android asks why the app runs one —
   playing audio the user started, with a media notification to control it.

@@ -2,8 +2,8 @@
 
 Search, play, and tag 20 years of kirtan from Sri Harmandir Sahib.
 
-**[Player](https://kirtanplayer.beejaysoft.com)** ·
-**[Contribute](https://contribute.kirtanplayer.beejaysoft.com)** (tagging workbench)
+**[Player](https://kirtanplayer.com)** ·
+**[Contribute](https://contribute.kirtanplayer.com)** (tagging workbench)
 
 See [docs/BRD.md](docs/BRD.md), [docs/PRD.md](docs/PRD.md), and
 [docs/sgpc-api.md](docs/sgpc-api.md) (verified source-API reference).
