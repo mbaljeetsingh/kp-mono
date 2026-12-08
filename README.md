@@ -216,7 +216,12 @@ devDependencies the build needs.
 
 ## License
 
-[MIT](LICENSE) — the code. The recordings are not ours to license: they are
+[AGPL-3.0-only](LICENSE) — the code, with an added permission to ship it
+through app stores; [NOTICE](NOTICE) has the details. If you run a modified
+copy as a public service, you must offer its source to the people using it.
+Commits up to f5d6acd were released under MIT and stay available under it.
+
+The recordings are not ours to license: they are
 published by SGPC at sgpc.net and streamed from there, never copied or
 redistributed here. What this repo commits about them is catalogue metadata —
 filenames, dates, artist directories — not audio.

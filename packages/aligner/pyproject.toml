@@ -6,6 +6,7 @@
 name = "kp-aligner"
 version = "0.1.0"
 description = "Aligns Gurbani lines to kirtan audio; writes line_timings to Postgres"
+license = "AGPL-3.0-only"
 requires-python = ">=3.11"
 # No torch: the ASR model is an ONNX export run on onnxruntime's CPU provider,
 # which is the whole reason a nightly run fits on a free runner.
@@ -26,7 +27,8 @@ dependencies = [
 # entry points run from this directory, not importable modules. names.py is
 # both: the scripts import it, and `python names.py` is its parity check.
 [build-system]
-requires = ["setuptools>=69"]
+# 77 is the first setuptools that reads `license` as an SPDX expression.
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
