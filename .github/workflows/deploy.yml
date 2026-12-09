@@ -5,11 +5,10 @@
 # Pushes to main deploy production; a pull request uploads a version of each
 # app it touches, with a preview URL, without moving any traffic.
 #
-# The first production deploy attaches kirtanplayer.com and
-# contribute.kirtanplayer.com as custom domains, replacing the DNS records that
-# pointed at Netlify (wrangler overrides conflicts when it has no terminal), so
-# the merge that added this file was the cutover. Checks and rollback are under
-# "Building and shipping" in docs/architecture.md.
+# Production deploys attach kirtanplayer.com and contribute.kirtanplayer.com as
+# custom domains (wrangler overrides conflicting DNS records when it has no
+# terminal). Checks and rollback are under "Building and shipping" in
+# docs/architecture.md.
 name: deploy
 on:
   push:
@@ -34,15 +33,15 @@ concurrency:
 jobs:
   # Which apps this run deploys.
   #
-  # Netlify did this with scripts/netlify-ignore.sh, a hand-kept copy of each
-  # app's dependency closure that went silently stale whenever an app imported
-  # a new packages/*. Here pnpm's own workspace graph answers it: an app is
+  # The previous host did this with a hand-kept copy of each app's dependency
+  # closure that went silently stale whenever an app imported a new
+  # packages/*. Here pnpm's own workspace graph answers it: an app is
   # deployed when it, or anything it depends on, changed.
   #
   # The base matters as much as the graph. Diffing against the previous push
   # would skip an app whose last deploy failed or was cancelled, and leave it
   # stale until something else touched it — the class of bug that wedged
-  # sb-mono's production for a month (see netlify-ignore.sh). So on main the
+  # sb-mono's production for a month. So on main the
   # base is the commit each app last deployed *successfully*, from GitHub's
   # record of its production environment; on a pull request it is the base
   # branch. Anything unexpected deploys rather than skips.
@@ -175,7 +174,7 @@ jobs:
 
       # Vite inlines these at build time. A build without them succeeds and the
       # bundle then throws on first load (src/lib/supabase.ts) — which is how a
-      # Netlify site still holding the Nuxt-era names shipped. Public values,
+      # site still holding the Nuxt-era names shipped. Public values,
       # so repository variables rather than secrets: the publishable key ships
       # inside the bundle either way.
       - name: Check the Supabase variables

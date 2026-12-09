@@ -50,7 +50,6 @@ CI (`.github/workflows/ci.yml`) runs tokens:check, theme:check, format:check, li
 - `packages/tokens/tokens-native.css` and `colors.ts`: `pnpm tokens:generate` (tokens:check fails on drift).
 - The `theme-preload` block is duplicated in `apps/player/index.html` and `apps/admin/index.html` on purpose (it must run before paint); theme:check fails if they differ.
 - `supabase/seed.sql`: `pnpm seed:generate`, sampled from a database holding a full crawl.
-- `scripts/netlify-ignore.sh` hand-mirrors which packages each site depends on — update it when an app starts importing a new `packages/*`.
 
 ## Conventions
 
@@ -73,9 +72,9 @@ CI (`.github/workflows/ci.yml`) runs tokens:check, theme:check, format:check, li
 
 ## Deployment
 
-Netlify until the Cloudflare cutover below, and it keeps building until it is retired: one site per app (`apps/player/netlify.toml`, `apps/admin/netlify.toml`); each site needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (publishable key). Mobile builds go through EAS. Merging to `main` deploys the web apps, so anything that needs a migration first must say so before merge.
+Cloudflare Workers, one per app: `apps/<app>/wrangler.jsonc` (static assets plus the BaniDB proxy Worker, `packages/api/src/banidb-proxy.ts`), deployed by `.github/workflows/deploy.yml` — production on push to main, a preview version on PRs, only for apps whose workspace graph changed. It needs the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` and the variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (publishable key). Mobile builds go through EAS. Merging to `main` deploys the web apps, so anything that needs a migration first must say so before merge.
 
-Cloudflare Workers takes over from Netlify: `apps/<app>/wrangler.jsonc` (static assets plus the BaniDB proxy Worker, `packages/api/src/banidb-proxy.ts`) and `.github/workflows/deploy.yml` (production on push to main, a preview version on PRs, only for apps whose workspace graph changed). The first push to main with that workflow deploys both apps and moves the domains; checks and rollback are in docs/architecture.md ("Building and shipping"). Never run `wrangler deploy`, `versions upload` or `login` yourself; `pnpm --filter @kp/<app> preview:cf` is the local check. Keep both hosts' rules in step until Netlify is retired.
+Checks and rollback are in docs/architecture.md ("Building and shipping"). Never run `wrangler deploy`, `versions upload` or `login` yourself; `pnpm --filter @kp/<app> preview:cf` is the local check.
 
 Mobile releases, all from `apps/mobile` on an up-to-date `main` (`apps/mobile/store/README.md` has the detail):
 

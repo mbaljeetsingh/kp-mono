@@ -26,7 +26,7 @@ both stores hold them.
 
 - [x] **EAS environment variables.** `EXPO_PUBLIC_SUPABASE_URL` and
       `EXPO_PUBLIC_SUPABASE_KEY` are set for production and preview
-      (2026-10-07), plaintext, matching the player's Netlify values. A build
+      (2026-10-07), plaintext, matching the web apps' values. A build
       without them throws on launch (`src/lib/supabase.ts`).
 - [x] **Migration `20261006000000_delete_own_account` on prod** (confirmed
       2026-10-13: `db push` reports the remote up to date). The app's Delete
@@ -56,13 +56,15 @@ both stores hold them.
    rather than restoring the generic default.
 3. **The URLs above.** Play fetches the policy URL at review. Open both on
    the deploy preview (`/privacy/`, `/delete-account/`) before pasting them
-   in. Vite's dev server sends them to the SPA, so check them on Netlify.
+   in. Vite's dev server sends them to the SPA, so check them on a deployed
+   version.
 
 ## Shared links and the expo-audio patch
 
-- `/r/<id>` links open the app when it is installed, on kirtanplayer.com and
-  on the old kirtanplayer.beejaysoft.com (links shared before 1.0.4); app.json
-  lists both hosts, and the one Netlify site serves the files below on both. iOS checks
+- `/r/<id>` links open the app when it is installed, on kirtanplayer.com.
+  app.json still lists the old kirtanplayer.beejaysoft.com too (links shared
+  before 1.0.4), but that host was retired in 2026-12; drop it in the next
+  native release. iOS checks
   `apps/player/public/.well-known/apple-app-site-association` on the live
   site (Universal Links). Android also needs
   `apps/player/public/.well-known/assetlinks.json`, which holds the SHA-256 of

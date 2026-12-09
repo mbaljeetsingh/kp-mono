@@ -5,13 +5,13 @@
  * The apps call a relative `/banidb` (`BANIDB_BASE` in each app's links.ts)
  * rather than api.banidb.com, because BaniDB caches its allow-origin header
  * across origins: a direct browser call can get a response cached for
- * somebody else's origin and be blocked. Vite's `server.proxy` covers dev;
- * Netlify covered production with a 200 redirect. Workers static assets can't
- * proxy to another origin from `_redirects`, so this does it.
+ * somebody else's origin and be blocked. Vite's `server.proxy` covers dev.
+ * Workers static assets can't proxy to another origin from `_redirects`, so
+ * this covers production.
  *
  * Both apps' wrangler.jsonc point `main` here, and list `/banidb/*` in
- * `run_worker_first`. That ordering is the whole point. On Netlify the SPA
- * catch-all once answered these requests first: every lookup got index.html
+ * `run_worker_first`. That ordering is the whole point. On the previous host
+ * the SPA catch-all once answered these requests first: every lookup got index.html
  * with a 200, `res.ok` was true, `res.json()` failed on "<!doctype html>", and
  * the read-along said "Could not reach BaniDB" while BaniDB was fine.
  *

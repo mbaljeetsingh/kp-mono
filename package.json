@@ -8,8 +8,6 @@
     "dev:player": "pnpm --filter @kp/player dev",
     "dev:admin": "pnpm --filter @kp/admin dev",
     "build": "vp run -r build",
-    "build:player": "vp run --filter @kp/player build",
-    "build:admin": "vp run --filter @kp/admin build",
     "test": "vp run -r test",
     "test:db": "pnpm --filter @kp/api test:db",
     "db:start": "supabase start",

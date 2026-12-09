@@ -202,69 +202,50 @@ its two variables — so a cloud build reads them from EAS rather than from a fi
 `apps/mobile/.env.example` carries the commands. The publishable key is plaintext
 on purpose: it is public by design and already ships in the web bundle.
 
-**The web apps are moving from Netlify to Cloudflare Workers.** Netlify serves
-both until the owner cuts over; `netlify.toml` and `scripts/netlify-ignore.sh`
-stay until then, and the player's Netlify site stays after it, because the old
-host (kirtanplayer.beejaysoft.com) is not moving and still serves shared links.
-
-The target is one Worker per app with static assets: `apps/<app>/wrangler.jsonc`
-(`kirtan-player` on kirtanplayer.com, `kirtan-admin` on
-contribute.kirtanplayer.com, both as custom domains). Each maps a rule from its
-`netlify.toml`:
+**The web apps are Cloudflare Workers with static assets**, one per app:
+`apps/<app>/wrangler.jsonc` (`kirtan-player` on kirtanplayer.com, `kirtan-admin`
+on contribute.kirtanplayer.com, both as custom domains). They moved from
+Netlify in 2026-12; the old kirtanplayer.beejaysoft.com host was retired with
+it, so links shared before 1.0.4 no longer resolve.
 
 - The SPA fallback is `not_found_handling: "single-page-application"`. Real
   files still win — `/privacy/`, `/delete-account/`, `/brand/*`,
-  `/.well-known/*` — and a missing file gets index.html with a 200, as before.
-  `/privacy` answers 307 to `/privacy/` (Netlify: 301).
+  `/.well-known/*` — and a missing file gets index.html with a 200.
+  `/privacy` answers 307 to `/privacy/`.
 - The BaniDB proxy can't be a `_redirects` rule — Workers assets don't proxy
   to another origin — so it is a Worker, `packages/api/src/banidb-proxy.ts`,
   which both configs use as `main`. It lives in @kp/api so that a change to it
   redeploys both apps through the workspace graph. Listing `/banidb/*` in
   `run_worker_first` puts it ahead of the fallback; the incident that ordering
   prevents is in the file.
-- The apple-app-site-association type comes from `apps/player/public/_headers`,
-  which Netlify reads from its publish directory too; it is the only copy of
-  that rule, so the two hosts can't disagree.
+- The apple-app-site-association type comes from `apps/player/public/_headers`.
 
 `.github/workflows/deploy.yml` builds with `pnpm --filter @kp/<app> build` and
 runs wrangler: `deploy` on a push to main, `versions upload --preview-alias
 pr-<n>` on a pull request (a workers.dev URL, no traffic moved). It deploys an
 app only when pnpm's graph says the app or a dependency changed since the
-commit that app last deployed successfully — which replaces
-netlify-ignore.sh's hand-kept path list, and, by diffing from the last
-success rather than the last push, can't leave an app stale after a failed
-run. `pnpm --filter @kp/<app> preview:cf` builds and serves an app under
-`wrangler dev` locally (:8787 player, :8788 admin).
+commit that app last deployed successfully, so no hand-kept path list can go
+stale, and, by diffing from the last success rather than the last push, a
+failed run can't leave an app stale. `pnpm --filter @kp/<app> preview:cf`
+builds and serves an app under `wrangler dev` locally (:8787 player, :8788
+admin). The secrets and variables it needs are in the README.
 
-Cutover is the merge that added deploy.yml: the push to main has no earlier
-successful deployment to diff from, so it deploys both apps, and the first
-`wrangler deploy` attaches the custom domains. Run without a terminal, as in CI,
-the pinned wrangler (4.171) tells Cloudflare to override the records that
-pointed at Netlify, so it swaps them itself after the upload succeeds.
-
-1. Before merging, GitHub needs secrets `CLOUDFLARE_API_TOKEN` (the "Edit
-   Cloudflare Workers" template, limited to this account and the
-   kirtanplayer.com zone; whether it covers attaching custom domains is
-   unverified — if the first deploy fails there, add Zone → DNS → Edit) and
-   `CLOUDFLARE_ACCOUNT_ID`, and variables `VITE_SUPABASE_URL` and
-   `VITE_SUPABASE_KEY` (the publishable pair Netlify holds). The account needs a
-   workers.dev subdomain for pull request previews.
-2. Pull requests opened before that first deploy fail their preview:
-   `versions upload` needs the Worker to exist.
-3. Check `/`, `/search` and `/banidb/shabads/1` (BaniDB's JSON, not HTML) on
-   both hosts, and on the player also `/privacy/` and
-   `/.well-known/apple-app-site-association` (200, `application/json`, no
-   redirect). The admin ships neither file, so there those paths return the
-   SPA's HTML.
-4. www stays a CNAME to Netlify, which redirects it to the apex, but Netlify's
-   certificate for it may not renew once the apex has left. Soon after, make
-   that record proxied and add a Redirect Rule (www → the apex, 301, path and
-   query kept).
-5. Rollback: detach the custom domains (Workers → Settings → Domains), recreate
-   the two records (apex A `75.2.60.5`, `contribute` CNAME
-   `kirtanplayercontribute.netlify.app`), and disable the deploy workflow
-   (Actions → deploy → Disable) so the next merge doesn't re-attach them.
-   Netlify never stopped building.
+- The first production deploy creates each Worker and attaches its custom
+  domain. Run without a terminal, as in CI, the pinned wrangler (4.171) tells
+  Cloudflare to override any DNS record already on that hostname. Until then,
+  pull request previews fail: `versions upload` needs the Worker to exist.
+- The token is the "Edit Cloudflare Workers" template limited to this account
+  and the kirtanplayer.com zone. If attaching a domain fails, add Zone → DNS →
+  Edit.
+- After a deploy, check `/`, `/search` and `/banidb/shabads/1` (BaniDB's JSON,
+  not HTML) on both hosts, and on the player also `/privacy/` and
+  `/.well-known/apple-app-site-association` (200, `application/json`, no
+  redirect). The admin ships neither file, so there those paths return the
+  SPA's HTML.
+- www.kirtanplayer.com is a proxied record with a Cloudflare Redirect Rule to
+  the apex (301, path and query kept), not a Worker.
+- Rollback: Workers → the app → Deployments → roll back to an earlier version,
+  or `git revert` and let main redeploy.
 
 ## Known gaps
 

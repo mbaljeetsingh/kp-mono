@@ -162,28 +162,25 @@ replaying, and they are idempotent.
 
 ## Deploying
 
-Both apps are Netlify sites off this one repo, each with its own
-`netlify.toml`, and the build command and publish directory now live in those
-files rather than in the dashboard — a netlify.toml overrides the UI, so a
-branch that changes how an app builds carries the change with it.
+Both web apps are Cloudflare Workers serving their built files, deployed by
+`.github/workflows/deploy.yml`: a push to `main` deploys production
+(kirtanplayer.com, contribute.kirtanplayer.com), and a pull request uploads a
+preview version with its own workers.dev URL. Each app's config is
+`apps/<app>/wrangler.jsonc`; `pnpm --filter @kp/<app> preview:cf` serves a
+build locally the way Cloudflare does.
 
-The dashboard still owns two things per site:
+The workflow needs, in the repository settings:
 
-| setting           | player        | admin        |
-| ----------------- | ------------- | ------------ |
-| package directory | `apps/player` | `apps/admin` |
+| kind     | name                    | value                                                  |
+| -------- | ----------------------- | ------------------------------------------------------ |
+| secret   | `CLOUDFLARE_API_TOKEN`  | "Edit Cloudflare Workers" token, kirtanplayer.com zone |
+| secret   | `CLOUDFLARE_ACCOUNT_ID` | the Cloudflare account                                 |
+| variable | `VITE_SUPABASE_URL`     | the production project URL                             |
+| variable | `VITE_SUPABASE_KEY`     | the **publishable** key (it ships in the bundle)       |
 
-and the environment. **Each site needs `VITE_SUPABASE_URL` and
-`VITE_SUPABASE_KEY`** (the **publishable** key). These are new names: the Nuxt
-apps read `NUXT_PUBLIC_SUPABASE_URL`/`NUXT_PUBLIC_SUPABASE_KEY`, and a site
-still holding only those will build green and then throw on first load, because
+A build without the two `VITE_*` variables throws on first load, because
 `src/lib/supabase.ts` refuses to ship a bundle pointing at `127.0.0.1`. See
 `apps/<app>/.env.example`.
-
-Leave base and functions directories at their defaults — commands run from the
-repo root, which is why `.nvmrc` is found and why the publish paths above are
-root-relative — and don't set `NODE_ENV`: `production` makes pnpm skip the
-devDependencies the build needs.
 
 ## Notes
 

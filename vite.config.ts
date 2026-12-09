@@ -123,8 +123,8 @@ export default defineConfig({
       'packages/aligner/cache/**',
       // Agent worktrees: checkouts of this repo, formatted on their own branch.
       '.claude/worktrees/**',
-      // Prettier never formatted TOML; Oxfmt would. The netlify.toml files and
-      // supabase/config.toml stay as written.
+      // Prettier never formatted TOML; Oxfmt would. supabase/config.toml stays
+      // as written.
       '**/*.toml',
     ],
   },
@@ -139,8 +139,7 @@ export default defineConfig({
   // runner records every file a task opens, gitignored .env included. Tasks
   // run in a clean environment, so the apps' build scripts call `vp build`,
   // the cache-reporting one, and a VITE_SUPABASE_URL set in the shell (as
-  // Netlify sets it) still lands in the bundle. (turbo also hashed NETLIFY;
-  // nothing reads it, and it is not passed through.)
+  // the deploy workflow sets it) still lands in the bundle.
   // Not covered: a Node bump (.nvmrc) alone does not invalidate the cache.
   run: { cache: { scripts: true } },
 });

@@ -1,11 +1,9 @@
 // Cloudflare Workers config: the built SPA as static assets, plus the small
 // Worker that proxies BaniDB (packages/api/src/banidb-proxy.ts, shared with the
-// player). This is the target host; Netlify (netlify.toml) keeps serving
-// production until the owner cuts over — see "Building and shipping" in
-// docs/architecture.md.
+// player). See "Building and shipping" in docs/architecture.md.
 //
-// Kept in the repo rather than a dashboard for the reason netlify.toml gives:
-// deploy config should move with the branch that changes it.
+// Kept in the repo rather than a dashboard: deploy config should move with the
+// branch that changes it.
 // .github/workflows/deploy.yml builds with `pnpm --filter @kp/admin build` and
 // runs wrangler from this directory.
 {
@@ -22,8 +20,7 @@
     // with a 200. Without it a reload on /queue, or any shared link, is a 404
     // before the app loads. Real files (/brand/*) still win: the fallback only
     // answers when no asset matches, which also means a missing file such as
-    // /brand/missing.png gets index.html with a 200, as it did under
-    // Netlify's catch-all.
+    // /brand/missing.png gets index.html with a 200.
     "not_found_handling": "single-page-application",
     // BaniDB must reach the Worker before the SPA fallback can answer it —
     // see banidb-proxy.ts for the incident. Without this line the app's
