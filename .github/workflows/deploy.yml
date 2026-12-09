@@ -66,9 +66,13 @@ jobs:
         with:
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
+      # No package cache: this job installs nothing, and setup-node v5 caches
+      # pnpm's store unasked, so its post step fails the job whenever pnpm
+      # never ran (a first deploy, a manual run) and the store doesn't exist.
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
 
       - id: pick
         env:
