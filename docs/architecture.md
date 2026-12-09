@@ -230,10 +230,12 @@ failed run can't leave an app stale. `pnpm --filter @kp/<app> preview:cf`
 builds and serves an app under `wrangler dev` locally (:8787 player, :8788
 admin). The secrets and variables it needs are in the README.
 
-- The first production deploy creates each Worker and attaches its custom
-  domain. Run without a terminal, as in CI, the pinned wrangler (4.171) tells
-  Cloudflare to override any DNS record already on that hostname. Until then,
-  pull request previews fail: `versions upload` needs the Worker to exist.
+- A production deploy creates each Worker and attaches its custom domain,
+  which owns that hostname's DNS record. Cloudflare refuses the attach while
+  any other record holds the name ("already has externally managed DNS
+  records", code 100117 — wrangler 4.171 does not override it in CI, whatever
+  its prompt suggests), so the Netlify records were deleted by hand at the
+  cutover. Pull request previews need the Worker to exist first.
 - The token is the "Edit Cloudflare Workers" template limited to this account
   and the kirtanplayer.com zone. If attaching a domain fails, add Zone → DNS →
   Edit.
@@ -245,7 +247,7 @@ admin). The secrets and variables it needs are in the README.
 - www.kirtanplayer.com is a proxied record with a Cloudflare Redirect Rule to
   the apex (301, path and query kept), not a Worker.
 - Rollback: Workers → the app → Deployments → roll back to an earlier version,
-  or `git revert` and let main redeploy.
+  or `git revert` and let main redeploy. Cut over 2026-12-09.
 
 ## Known gaps
 
