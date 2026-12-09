@@ -8,12 +8,12 @@
   },
   "dependencies": {
     "@kp/shared": "workspace:*",
-    "@supabase/supabase-js": "^2.111.0",
+    "@supabase/supabase-js": "catalog:",
     "pg": "^8.22.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
     "@types/pg": "^8.20.3",
-    "typescript": "~5.9.3"
+    "typescript": "catalog:"
   }
 }

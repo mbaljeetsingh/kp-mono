@@ -6,21 +6,22 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "vitest run",
-    "test:db": "vitest run --config vitest.db.config.ts",
+    "test": "vp test run",
+    "test:db": "vp test run --config vitest.db.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@kp/core": "workspace:*",
-    "@supabase/supabase-js": "^2.111.0",
-    "@tanstack/react-query": "^5.103.1",
+    "@supabase/supabase-js": "catalog:",
+    "@tanstack/react-query": "catalog:",
     "zod": "^3.25.76"
   },
   "peerDependencies": {
     "react": ">=19"
   },
   "devDependencies": {
-    "@types/react": "~19.2.2",
-    "typescript": "~5.9.3"
+    "@types/react": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
   }
 }

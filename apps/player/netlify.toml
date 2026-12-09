@@ -42,9 +42,8 @@
   to = "/index.html"
   status = 200
 
-# iOS fetches this to let the app open shared /r/<id> links (Universal Links).
-# It has no extension, so Netlify would guess the type; Apple wants JSON.
-[[headers]]
-  for = "/.well-known/apple-app-site-association"
-  [headers.values]
-    Content-Type = "application/json"
+# The apple-app-site-association Content-Type rule moved to public/_headers,
+# which Netlify reads from the publish directory and Cloudflare's static assets
+# read too. One rule for both hosts: the same header set in this file and in
+# _headers is a combination Netlify doesn't document, and a doubled
+# Content-Type on that file would break the Universal Links it exists for.

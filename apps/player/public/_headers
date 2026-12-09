@@ -1,0 +1,9 @@
+# Read (and not served) by both hosts: Cloudflare Workers static assets and
+# Netlify, which finds it in the publish directory. The only copy of this rule —
+# netlify.toml no longer sets it.
+#
+# iOS fetches this to let the app open shared /r/<id> links (Universal Links).
+# It has no extension, so the type would be guessed from nothing; Apple wants
+# JSON. assetlinks.json needs no rule: its extension already says JSON.
+/.well-known/apple-app-site-association
+  Content-Type: application/json

@@ -1,5 +1,5 @@
 import { stationPlayable, DEFAULT_STATION, type Playable } from '@kp/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 
 import type { KpClient } from './client';
 import { fetchSuggestionGroups } from './suggestions';

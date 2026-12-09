@@ -7,5 +7,6 @@ packages/crawler/out
 .worktree-setup-done
 dist
 .netlify
+.wrangler
 .expo
 expo-env.d.ts

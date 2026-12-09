@@ -32,7 +32,9 @@ const queryClient = new QueryClient({
 
 // Held until the fonts are in, so the first frame is not drawn in the system
 // face and then swapped. They are bundled assets, so this is a few ms.
-SplashScreen.preventAutoHideAsync();
+// Not awaited, at module scope: if it fails the splash simply hides on its own,
+// so there is nothing to recover — `void` says that to the floating-promise rule.
+void SplashScreen.preventAutoHideAsync();
 
 /*
  * One family per weight, named the way global.css names them.

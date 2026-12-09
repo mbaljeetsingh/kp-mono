@@ -194,7 +194,7 @@ export default function NowPlayingScreen() {
     // not something that renders, and making it state would re-render the whole
     // reader on every scroll. The compiler rule flags it because the effect
     // above clears the same ref on a track change.
-    // eslint-disable-next-line react-hooks/immutability
+    // oxlint-disable-next-line react-hooks-js/immutability
     scrolledTo.current = verseId;
     scroller.current?.scrollTo({
       y: Math.max(0, linesTop.current + top - viewportHeight.current / 2),
@@ -231,14 +231,14 @@ export default function NowPlayingScreen() {
   // here: the lines have not been measured yet, and aiming now would latch the
   // old offset. The sung line's own layout, in rememberLine, does the aiming.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/immutability
+    // oxlint-disable-next-line react-hooks-js/immutability
     scrolledTo.current = null;
   }, [readAlong]);
 
   const rememberLine = useCallback(
     (verseId: number, y: number) => {
       // Measured layout, not rendered state — same reasoning as scrolledTo.
-      // eslint-disable-next-line react-hooks/immutability
+      // oxlint-disable-next-line react-hooks-js/immutability
       lineTops.current[verseId] = y;
       // The layout that finally makes the opening scroll possible.
       if (verseId === anchorId) scrollToAnchor(verseId);
@@ -503,7 +503,7 @@ export default function NowPlayingScreen() {
                  * nothing would correct it.
                  */
                 linesTop.current = y;
-                // eslint-disable-next-line react-hooks/immutability
+                // oxlint-disable-next-line react-hooks-js/immutability
                 scrolledTo.current = null;
                 scrollToAnchor(anchorId);
               }}

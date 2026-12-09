@@ -11,10 +11,8 @@
 # in pnpm's workspace deps. A new edge — an app importing a new packages/* —
 # must be mirrored here or that site's deploys go silently stale.
 #
-# `npx turbo-ignore @kp/player` would derive it from the real graph instead,
-# and is now a genuine option: the gap that blocked it was shared-theme/ living
-# outside every workspace glob, and the tokens have since moved into
-# packages/tokens. Worth switching to the next time this list is wrong.
+# The Cloudflare deploy (.github/workflows/deploy.yml) derives the same answer
+# from pnpm's graph instead; this script lives only as long as Netlify does.
 
 set -u
 
@@ -28,14 +26,14 @@ case "$APP" in
     ;;
 esac
 
-# Always rebuild on lockfile / turbo / repo-wide config changes. .nvmrc is here
+# Always rebuild on lockfile / task-runner / repo-wide config changes. .nvmrc is here
 # because nothing else watches it: a Node-version bump touches no app path, so
 # without this entry the bump is skipped by both sites and never deploys until
 # some unrelated change lands. (package.json earns its place too — it holds the
 # packageManager pin and the build:* scripts Netlify invokes.)
 COMMON=(
   "pnpm-lock.yaml"
-  "turbo.json"
+  "vite.config.ts"
   "pnpm-workspace.yaml"
   "package.json"
   ".nvmrc"

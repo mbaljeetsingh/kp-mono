@@ -33,7 +33,7 @@ export interface SuggestionGroup {
  * the unsafe built-in, which accepts anything callable, class constructors
  * included.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 type Chained = (...args: any[]) => any;
 
 export async function fetchSuggestionGroups(

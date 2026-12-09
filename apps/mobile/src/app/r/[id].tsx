@@ -41,7 +41,7 @@ export default function SharedLinkScreen() {
       live = false;
     };
     // Once per arrival: the link's id and t are the whole input.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks-js/exhaustive-deps
   }, [id, t]);
 
   return (

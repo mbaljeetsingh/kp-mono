@@ -122,7 +122,12 @@ export interface Segment {
 }
 
 export type SegmentStatus =
-  'draft' | 'segmented' | 'shabad-linked' | 'music-tagged' | 'reviewed' | 'published';
+  | 'draft'
+  | 'segmented'
+  | 'shabad-linked'
+  | 'music-tagged'
+  | 'reviewed'
+  | 'published';
 
 /**
  * A live audio broadcast — a gurdwara's darbar, or a programmed 24-hour feed.

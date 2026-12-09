@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Turborepo + pnpm monorepo: **Kirtan Player** — search, play and tag 20 years of kirtan from Sri Harmandir Sahib (audio streams straight from sgpc.net), plus a Python pipeline that identifies shabads in recordings and times their lyrics. [README.md](README.md) is the setup guide; [docs/architecture.md](docs/architecture.md) holds the decisions and why — read the relevant section before changing a layer.
+pnpm monorepo on [Vite+](https://viteplus.dev) (`vp`): **Kirtan Player** — search, play and tag 20 years of kirtan from Sri Harmandir Sahib (audio streams straight from sgpc.net), plus a Python pipeline that identifies shabads in recordings and times their lyrics. [README.md](README.md) is the setup guide; [docs/architecture.md](docs/architecture.md) holds the decisions and why — read the relevant section before changing a layer.
 
 ## Layout
 
@@ -31,6 +31,8 @@ pnpm pipeline                                # scan then align against the local
 cd packages/aligner && uv venv && uv pip install -e .   # once, for the Python tools
 ```
 
+Tooling is Vite+ (docs in `node_modules/vite-plus/docs`); the root `vite.config.ts` holds the lint (Oxlint), format (Oxfmt) and task-cache config, and each app keeps its own `vite.config.ts`. `typecheck`, `test` and `build` run every package through `vp run -r` — type checks stay `tsc --noEmit` — and replay an unchanged package from the cache; a `VITE_*` variable or an app's `.env` changing is a cache miss, so a cached bundle never points at the wrong database. Tests import from `vite-plus/test`.
+
 CI (`.github/workflows/ci.yml`) runs tokens:check, theme:check, format:check, lint, typecheck, test and build on every PR. `scan.yml`/`align.yml` start as soon as there is work — a database trigger dispatches them (`supabase/migrations/20260930000000_dispatch_scan_and_align.sql`) — and also run nightly as a sweep; the nightly scan then scans up to eight recordings nobody asked for (ragi-wise, untagged: #41). `crawl.yml` runs weekly. All run against the deployed project. `scan.yml` can also be run by hand with a `track_id` (one queued recording), `backfill` (the nightly eight) or `eval` (read-only measurement of the scan against published tags).
 
 ## Supabase — read this before touching the database
@@ -53,12 +55,12 @@ CI (`.github/workflows/ci.yml`) runs tokens:check, theme:check, format:check, li
 ## Conventions
 
 - **Data access goes through `@kp/api`** (queries, schemas, hooks); domain rules through `@kp/core`. Apps don't talk to Supabase or re-derive those rules themselves.
-- **ESLint enforces the rules of hooks** — that's where this codebase's bugs have lived. Don't write refs during render; see the known-warnings note in architecture.md before "fixing" one.
+- **Oxlint enforces the rules of hooks** (eslint-plugin-react-hooks, loaded as `react-hooks-js`, so a suppression reads `// oxlint-disable-next-line react-hooks-js/<rule>`) — that's where this codebase's bugs have lived. Don't write refs during render; see the known-warnings note in architecture.md before "fixing" one. Lint is type-aware: an un-awaited promise is an error (`void` it if letting it go is deliberate).
 - **Comments explain why**, often with the incident that forced the code. Match the density of the file you're in; keep a comment accurate when the code under it changes.
-- **Tests**: Vitest, in `core`, `playback` and `api`. There is no E2E; UI changes are verified in the browser (preview tools / Simulator) before they're called done.
+- **Tests**: Vitest (through `vp test`), in `core`, `playback` and `api`. There is no E2E; UI changes are verified in the browser (preview tools / Simulator) before they're called done.
 - **Design**: gold palette, Newsreader for Latin and Noto Serif Gurmukhi for Gurbani (Google Fonts), three text tiers; mockup first for new UI.
 - **Commits and PR titles**: `area[, area]: what changed, in plain words` — e.g. `aligner: …`, `player, mobile: …`, lowercase area, no conventional-commit prefixes.
-- Don't add dependencies without asking. Formatting is Prettier; a PostToolUse hook formats edited files.
+- Don't add dependencies without asking; one used by more than one package goes in the `pnpm-workspace.yaml` catalog (`"catalog:"`). Formatting is Oxfmt, with Prettier's settings; a PostToolUse hook formats edited files.
 
 ## The scan → align pipeline (`packages/aligner`)
 
@@ -71,7 +73,9 @@ CI (`.github/workflows/ci.yml`) runs tokens:check, theme:check, format:check, li
 
 ## Deployment
 
-Netlify, one site per app (`apps/player/netlify.toml`, `apps/admin/netlify.toml`); each site needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (publishable key). Mobile builds go through EAS. Merging to `main` deploys the web apps, so anything that needs a migration first must say so before merge.
+Netlify today, one site per app (`apps/player/netlify.toml`, `apps/admin/netlify.toml`); each site needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (publishable key). Mobile builds go through EAS. Merging to `main` deploys the web apps, so anything that needs a migration first must say so before merge.
+
+Cloudflare Workers is the target and is ready but not live: `apps/<app>/wrangler.jsonc` (static assets plus the BaniDB proxy Worker, `packages/api/src/banidb-proxy.ts`) and `.github/workflows/deploy.yml` (production on push to main, a preview version on PRs, only for apps whose workspace graph changed). The workflow is inert until the owner sets `CLOUDFLARE_DEPLOY` — that, not a merge, is the cutover; the checklist is in docs/architecture.md ("Building and shipping"). Never run `wrangler deploy`, `versions upload` or `login` yourself; `pnpm --filter @kp/<app> preview:cf` is the local check. Keep both hosts' rules in step until Netlify is retired.
 
 Mobile releases, all from `apps/mobile` on an up-to-date `main` (`apps/mobile/store/README.md` has the detail):
 

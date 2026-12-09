@@ -174,11 +174,19 @@ If E2E comes back, the shape to keep is a flow per bug — one exists because
 something got through, not because a screen exists — and the first four should
 be the four above.
 
-ESLint runs over the whole workspace (`pnpm lint`, and in CI). It is scoped to
-what prettier and tsc cannot see — the rules of hooks — because that is where
-this codebase's bugs live. It earned its place immediately: it found a ref
-written during render in `InfiniteScroll`, the same defect already fixed by hand
-in the admin workbench's player and missed everywhere else.
+Oxlint runs over the whole workspace (`pnpm lint`, and in CI), configured in the
+root `vite.config.ts`. It is scoped to what the formatter and tsc cannot see —
+the rules of hooks — because that is where this codebase's bugs live. The rules
+are eslint-plugin-react-hooks' own, React Compiler rules included, run by Oxlint
+as a JS plugin: Oxlint's native port has only rules-of-hooks and exhaustive-deps,
+and reserves the `react-hooks` name for it, so the plugin loads as
+`react-hooks-js` and a suppression names it that way. It earned its place
+immediately, as ESLint before the move to Vite+: it found a ref written during
+render in `InfiniteScroll`, the same defect already fixed by hand in the admin
+workbench's player and missed everywhere else. Lint is also type-aware now, with
+`no-floating-promises` an error; the one it found on arrival was the splash
+screen hold in the Expo app's root layout, which is fire-and-forget by design
+and now says so with `void`.
 
 ## Building and shipping
 
@@ -194,10 +202,68 @@ its two variables — so a cloud build reads them from EAS rather than from a fi
 `apps/mobile/.env.example` carries the commands. The publishable key is plaintext
 on purpose: it is public by design and already ships in the web bundle.
 
-**Netlify still needs changing by hand.** Each site's build command and publish
-directory live in the dashboard, not in `netlify.toml`. Both want a Vite SPA:
-build `pnpm build:player` / `pnpm build:admin`, publish `apps/<app>/dist`, with
-an SPA redirect so client-side routes resolve.
+**The web apps are moving from Netlify to Cloudflare Workers.** Netlify serves
+both until the owner cuts over; `netlify.toml` and `scripts/netlify-ignore.sh`
+stay until then, and the player's Netlify site stays after it, because the old
+host (kirtanplayer.beejaysoft.com) is not moving and still serves shared links.
+
+The target is one Worker per app with static assets: `apps/<app>/wrangler.jsonc`
+(`kirtan-player` on kirtanplayer.com, `kirtan-admin` on
+contribute.kirtanplayer.com, both as custom domains). Each maps a rule from its
+`netlify.toml`:
+
+- The SPA fallback is `not_found_handling: "single-page-application"`. Real
+  files still win — `/privacy/`, `/delete-account/`, `/brand/*`,
+  `/.well-known/*` — and a missing file gets index.html with a 200, as before.
+  `/privacy` answers 307 to `/privacy/` (Netlify: 301).
+- The BaniDB proxy can't be a `_redirects` rule — Workers assets don't proxy
+  to another origin — so it is a Worker, `packages/api/src/banidb-proxy.ts`,
+  which both configs use as `main`. It lives in @kp/api so that a change to it
+  redeploys both apps through the workspace graph. Listing `/banidb/*` in
+  `run_worker_first` puts it ahead of the fallback; the incident that ordering
+  prevents is in the file.
+- The apple-app-site-association type comes from `apps/player/public/_headers`,
+  which Netlify reads from its publish directory too; it is the only copy of
+  that rule, so the two hosts can't disagree.
+
+`.github/workflows/deploy.yml` builds with `pnpm --filter @kp/<app> build` and
+runs wrangler: `deploy` on a push to main, `versions upload --preview-alias
+pr-<n>` on a pull request (a workers.dev URL, no traffic moved). It deploys an
+app only when pnpm's graph says the app or a dependency changed since the
+commit that app last deployed successfully — which replaces
+netlify-ignore.sh's hand-kept path list, and, by diffing from the last
+success rather than the last push, can't leave an app stale after a failed
+run. `pnpm --filter @kp/<app> preview:cf` builds and serves an app under
+`wrangler dev` locally (:8787 player, :8788 admin).
+
+Cutover, all the owner's — the workflow does nothing until step 3:
+
+1. GitHub: secrets `CLOUDFLARE_API_TOKEN` (the "Edit Cloudflare Workers"
+   template, limited to this account and the kirtanplayer.com zone; whether it
+   covers attaching custom domains is unverified — if the first deploy fails
+   there, add Zone → DNS → Edit) and `CLOUDFLARE_ACCOUNT_ID`; variables `VITE_SUPABASE_URL` and
+   `VITE_SUPABASE_KEY` (the publishable pair Netlify holds).
+2. DNS on kirtanplayer.com: lower the TTLs of the apex A record and the
+   `contribute` CNAME (both to Netlify) a day ahead, and leave them in place.
+   Run without a terminal, as in CI, the pinned wrangler (4.171) tells Cloudflare to
+   override records that conflict with a custom domain, so the first deploy
+   swaps them itself after the upload succeeds. Deleting them first would
+   leave the apex with no address for a whole CI run. www can stay a CNAME to
+   Netlify, which redirects it to the apex, but Netlify's certificate for it
+   may not renew once the apex has left, so soon after, replace it with a
+   proxied record and a Redirect Rule (www → the apex, 301, path and query
+   kept).
+3. Set the variable `CLOUDFLARE_DEPLOY` to `true` and run the deploy workflow by
+   hand from main (workflow_dispatch deploys both), straight away: a pull
+   request pushed in between fails its preview, because `versions upload`
+   needs the Worker to exist. From then on, merging deploys.
+4. Check: `/`, `/search`, `/privacy/`,
+   `/.well-known/apple-app-site-association` (200, `application/json`, no
+   redirect) and `/banidb/shabads/1` (BaniDB's JSON, not HTML) on both hosts.
+5. Rollback: set `CLOUDFLARE_DEPLOY` back, detach the custom domains (Workers →
+   Settings → Domains), and recreate the two records: apex A `75.2.60.5`,
+   `contribute` CNAME `kirtanplayercontribute.netlify.app`. Netlify never
+   stopped building.
 
 ## Known gaps
 
@@ -212,13 +278,22 @@ an SPA redirect so client-side routes resolve.
 - SGPC refuses the artist-roster endpoint from GitHub's IP ranges: 200 from a
   residential connection, 403 from a runner. The weekly crawl tolerates it;
   photos refresh with `pnpm crawl:artists && pnpm seed:artists` from a laptop.
-- Eleven `react-hooks` warnings stand, from the React Compiler rules
-  (`set-state-in-effect`, `immutability`). All are one shape: state reset in an
-  effect when a dialog opens or a track changes, and refs written in callbacks
-  an effect also reads. Each has a known fix — derive it, or remount on a `key`
-  — and each is a behaviour change in a flow verified by hand rather than by a
-  test, so they are warnings rather than errors and rather than suppressions
-  that would outlive their reason.
+- The `react-hooks` findings that stand are suppressed at the line, each with
+  its reason, and no other is reported: ten findings at eight sites,
+  counted when lint moved from ESLint to Oxlint (December 2026; both reported
+  the same ten). `immutability` four times in the Expo now-playing screen is
+  refs written in callbacks an effect also reads; `refs` around SeekBar's
+  gesture builder (three) is a chain the rule cannot see through;
+  `set-state-in-effect` resets the workbench player's clock when its file
+  changes; `exhaustive-deps` is omitted on purpose twice — the
+  workbench player, where "correcting" it restarts a 70-minute file, and the
+  Expo `r/[id]` link handler, which runs once per arrival. The compiler-rule
+  ones have the usual fix — derive the value, or remount on a `key` — but each
+  is a behaviour change in a flow verified by hand rather than by a test.
+  Type-aware lint adds five warnings from Oxlint's default set (an `unknown` in
+  a template literal, two sorts without a comparator, a `void` on a value, a
+  `String()` of a possible object): preferences so far, not defects, and
+  warnings do not fail CI.
 - No end-to-end run is automated, on a machine or in CI. Unit tests stop at the
   app boundary and every bug this project shipped recently lived past it, so
   this is the largest real gap — see Testing for what was tried.

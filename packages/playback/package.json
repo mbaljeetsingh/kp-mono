@@ -6,17 +6,18 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "vitest run",
+    "test": "vp test run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@kp/core": "workspace:*",
-    "zustand": "^5.0.15"
+    "zustand": "catalog:"
   },
   "peerDependencies": {
     "react": ">=19"
   },
   "devDependencies": {
-    "typescript": "~5.9.3"
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
   }
 }

@@ -60,7 +60,7 @@ export function SeekBar({
    * Only tapping worked. A distance of zero makes this pan the first recognizer
    * to claim the touch, and UIKit then keeps the sheet's out of it.
    */
-  /* eslint-disable react-hooks/refs -- only the gesture's callbacks touch these, on
+  /* oxlint-disable react-hooks-js/refs -- only the gesture's callbacks touch these, on
      the JS thread when it fires. The rule cannot see through the builder chain. */
   const pan = useMemo(() => {
     const track = (x: number) => {
@@ -88,7 +88,7 @@ export function SeekBar({
         setDragging(null);
       });
   }, []);
-  /* eslint-enable react-hooks/refs */
+  /* oxlint-enable react-hooks-js/refs */
 
   const pct = dragging != null ? dragging * 100 : progressPct(current, position, duration);
 

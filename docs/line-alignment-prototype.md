@@ -66,7 +66,7 @@ renditions, not more knobs.
 3. Phonetic folding of ASR output **and** canonical text: NFD, strip nukta and
    vowel signs, fold retroflex/dental pairs.
 4. Per-window score against each line = `0.6 × char similarity
-(rapidfuzz.partial_ratio) + 0.4 × IDF-weighted fuzzy word recall`, where IDF
+   (rapidfuzz.partial_ratio) + 0.4 × IDF-weighted fuzzy word recall`, where IDF
    is computed over _this shabad's own lines_, so the words that distinguish a
    line from its neighbour dominate.
 5. Average over covering windows, combine the two scales, argmax over
