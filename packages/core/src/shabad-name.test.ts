@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 
 import cases from './shabad-name.cases.json';
 import { prettyGurmukhiName, prettyShabadName, titlesFor } from './shabad-name';
@@ -45,9 +45,7 @@ describe('the shared cases', () => {
 
 describe('prettyGurmukhiName', () => {
   it('takes the rahao marker off, and the second one', () => {
-    expect(prettyGurmukhiName('ਹੁਕਮੁ ਪਛਾਣਿ ਤਾ ਖਸਮੈ ਮਿਲਣਾ ॥੧॥ ਰਹਾਉ ਦੂਜਾ ॥')).not.toMatch(
-      /ਰਹਾਉ|ਦੂਜਾ/
-    );
+    expect(prettyGurmukhiName('ਹੁਕਮੁ ਪਛਾਣਿ ਤਾ ਖਸਮੈ ਮਿਲਣਾ ॥੧॥ ਰਹਾਉ ਦੂਜਾ ॥')).not.toMatch(/ਰਹਾਉ|ਦੂਜਾ/);
   });
 
   it('leaves a word that only starts like the marker', () => {

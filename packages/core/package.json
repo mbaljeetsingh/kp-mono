@@ -12,14 +12,15 @@
     "./artwork": "./src/artwork.ts"
   },
   "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "vp test run",
+    "test:watch": "vp test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@kp/shared": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "~5.9.3"
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
   }
 }

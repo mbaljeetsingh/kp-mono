@@ -4,13 +4,11 @@
   "license": "AGPL-3.0-only",
   "packageManager": "pnpm@10.33.0",
   "scripts": {
-    "dev": "turbo dev",
-    "dev:player": "turbo dev --filter=@kp/player",
-    "dev:admin": "turbo dev --filter=@kp/admin",
-    "build": "turbo build",
-    "build:player": "turbo build --filter=@kp/player",
-    "build:admin": "turbo build --filter=@kp/admin",
-    "test": "turbo test",
+    "dev": "pnpm --parallel --filter @kp/player --filter @kp/admin dev",
+    "dev:player": "pnpm --filter @kp/player dev",
+    "dev:admin": "pnpm --filter @kp/admin dev",
+    "build": "vp run -r build",
+    "test": "vp run -r test",
     "test:db": "pnpm --filter @kp/api test:db",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
@@ -28,28 +26,33 @@
     "tokens:generate": "node packages/tokens/scripts/generate.mjs",
     "tokens:check": "node packages/tokens/scripts/generate.mjs && git diff --exit-code -- packages/tokens/tokens-native.css packages/tokens/colors.ts",
     "theme:check": "node scripts/check-theme-preload.mjs",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "dev:mobile": "turbo dev --filter=@kp/mobile",
-    "typecheck": "turbo typecheck",
-    "lint": "eslint ."
+    "format": "vp fmt",
+    "format:check": "vp fmt --check",
+    "dev:mobile": "pnpm --filter @kp/mobile start",
+    "typecheck": "vp run -r typecheck",
+    "lint": "vp lint"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "eslint": "^10.11.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "prettier": "^3.9.6",
     "supabase": "^2.113.0",
-    "turbo": "^2.10.8",
-    "typescript-eslint": "^8.70.0",
-    "vitest": "^5.0.1"
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
   },
   "pnpm": {
     "overrides": {
-      "lightningcss": "1.30.1"
+      "lightningcss": "1.30.1",
+      "vite@*": "npm:@voidzero-dev/vite-plus-core@8.4.0"
     },
     "patchedDependencies": {
       "expo-audio@57.0.5": "patches/expo-audio@57.0.5.patch"
+    },
+    "peerDependencyRules": {
+      "allowAny": [
+        "vite"
+      ],
+      "allowedVersions": {
+        "vite": "*"
+      }
     }
   }
 }

@@ -7,7 +7,7 @@
  * published recording taken from whatever the stack holds.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { afterAll, beforeAll, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, expect, inject, it } from 'vite-plus/test';
 
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const anon: SupabaseClient = createClient(inject('supabaseUrl'), inject('supabaseKey'), options);

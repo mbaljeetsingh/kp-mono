@@ -98,7 +98,7 @@ export function useTagPlayer(src: string | undefined): TagPlayer {
      * network, and until they do the transport would show the previous track's
      * clock against the new file.
      */
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // oxlint-disable-next-line react-hooks-js/set-state-in-effect
     setPosition(0);
     setDuration(0);
 
@@ -123,7 +123,7 @@ export function useTagPlayer(src: string | undefined): TagPlayer {
     // `speed` is read once at creation and applied by setSpeed after — putting
     // it in the deps would rebuild the element, and restart the file, on every
     // speed change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks-js/exhaustive-deps
   }, [src]);
 
   const attach = useCallback((node: HTMLAudioElement | null) => {

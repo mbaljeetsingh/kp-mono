@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 
 import { segmentStart, hasReachedEnd } from './segment';
 import { toPlayable, type RenditionRow } from './rows';
@@ -11,9 +11,7 @@ const base: RenditionRow = {
 
 describe('toPlayable', () => {
   it('carries the Gurmukhi title, and null where there is none', () => {
-    expect(toPlayable({ ...base, name_gurmukhi: 'ਸੋਰਠਿ ਮਹਲਾ ੫' }).titleGurmukhi).toBe(
-      'ਸੋਰਠਿ ਮਹਲਾ ੫'
-    );
+    expect(toPlayable({ ...base, name_gurmukhi: 'ਸੋਰਠਿ ਮਹਲਾ ੫' }).titleGurmukhi).toBe('ਸੋਰਠਿ ਮਹਲਾ ੫');
     expect(toPlayable(base).titleGurmukhi).toBeNull();
   });
 

@@ -1,0 +1,40 @@
+// Cloudflare Workers config: the built SPA as static assets, plus the small
+// Worker that proxies BaniDB (packages/api/src/banidb-proxy.ts, shared with the
+// player). See "Building and shipping" in docs/architecture.md.
+//
+// Kept in the repo rather than a dashboard: deploy config should move with the
+// branch that changes it.
+// .github/workflows/deploy.yml builds with `pnpm --filter @kp/admin build` and
+// runs wrangler from this directory.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kirtan-admin",
+  "main": "../../packages/api/src/banidb-proxy.ts",
+  // No later than the workerd that `wrangler dev` ships, or dev falls back to
+  // an older date than production runs.
+  "compatibility_date": "2026-12-03",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // TanStack Router routes client-side, so an unknown path gets index.html
+    // with a 200. Without it a reload on /queue, or any shared link, is a 404
+    // before the app loads. Real files (/brand/*) still win: the fallback only
+    // answers when no asset matches, which also means a missing file such as
+    // /brand/missing.png gets index.html with a 200.
+    "not_found_handling": "single-page-application",
+    // BaniDB must reach the Worker before the SPA fallback can answer it —
+    // see banidb-proxy.ts for the incident. Without this line the app's
+    // fetch() still got through in `wrangler dev` (no asset matches, so the
+    // Worker runs), but only by default: a navigation to the same URL got
+    // index.html with a 200, the incident exactly. Named, the order is stated
+    // rather than inferred, and holds for both.
+    "run_worker_first": ["/banidb/*"],
+  },
+  "routes": [{ "pattern": "contribute.kirtanplayer.com", "custom_domain": true }],
+  // The custom domain is the only public host. Version URLs stay on, because
+  // pull requests upload a version with --preview-alias and test it there;
+  // left unset they follow workers_dev, which is off.
+  "workers_dev": false,
+  "preview_urls": true,
+  "dev": { "port": 8788 },
+}

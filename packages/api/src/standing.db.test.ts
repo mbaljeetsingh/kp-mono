@@ -13,7 +13,7 @@
  * `contributor` whatever happens.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { afterAll, beforeAll, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, expect, inject, it } from 'vite-plus/test';
 
 import { fetchStanding, TRUSTED_AT } from './admin';
 

@@ -7,7 +7,7 @@
  * every row tagged with this run and removed in afterAll, no source='scan' rows.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { afterAll, beforeAll, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, expect, inject, it } from 'vite-plus/test';
 
 import { listRepeats } from './admin';
 import { toError, type KpClient } from './client';

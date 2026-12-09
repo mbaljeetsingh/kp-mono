@@ -16,7 +16,7 @@
  * refusal under test, and it checks first that it will be refused.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { afterAll, beforeAll, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, expect, inject, it } from 'vite-plus/test';
 
 import { deleteOwnAccount } from './auth';
 

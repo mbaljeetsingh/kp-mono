@@ -5,8 +5,9 @@
 # projects and two builds existed and were enforced only by whoever remembered.
 #
 # One job rather than four in parallel: the whole thing takes about two minutes,
-# and turbo's cache means a second run over untouched packages is nearly free.
-# Four jobs would each pay the install cost to save less than the install costs.
+# and `vp run`'s cache means the build replays the type checks the typecheck
+# step just ran. Four jobs would each pay the install cost to save less than the
+# install costs.
 # The permission matrix is the exception, and has its own job below: it needs
 # Docker and a Supabase stack, which cost more than the install it repeats.
 name: ci
@@ -48,11 +49,12 @@ jobs:
       - run: pnpm theme:check
 
       # Formatting first: it is the fastest to run and the least interesting to
-      # argue about in review.
+      # argue about in review. Oxfmt (`vp fmt --check`), with Prettier's settings.
       - run: pnpm format:check
 
-      # Rules of hooks, which neither prettier nor tsc can see. Warnings are
-      # printed and do not fail the run — see the comment in eslint.config.js.
+      # Rules of hooks, which neither the formatter nor tsc can see: Oxlint
+      # running eslint-plugin-react-hooks, plus the type-aware rules. Warnings are
+      # printed and do not fail the run — see the lint block in vite.config.ts.
       - run: pnpm lint
 
       # Typecheck before test. A type error explains itself; the test failure it

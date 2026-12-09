@@ -32,9 +32,11 @@
  * cannot clean (no source='scan' rows, whose deletion records a rejection).
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vite-plus/test';
 
-declare module 'vitest' {
+// vite-plus/test re-exports vitest, which this package does not depend on by
+// name, so the augmentation goes through the re-export.
+declare module 'vite-plus/test' {
   export interface ProvidedContext {
     supabaseUrl: string;
     supabaseKey: string;

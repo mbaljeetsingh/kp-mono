@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from 'vite-plus';
 
 // The permission matrix runs against the LOCAL stack only: `pnpm db:start`,
 // or the fresh one CI starts. It signs in as the seed accounts and writes

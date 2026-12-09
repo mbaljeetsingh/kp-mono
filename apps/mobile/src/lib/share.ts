@@ -8,9 +8,10 @@
 import { shareUrl, type Playable } from '@kp/core';
 import { Platform, Share } from 'react-native';
 
-// Links shared before the move to kirtanplayer.com (2026-12) still name
-// kirtanplayer.beejaysoft.com: the same Netlify site answers both, and app.json
-// keeps both hosts so those links still open the app.
+// Links shared before the move to kirtanplayer.com (2026-12) name
+// kirtanplayer.beejaysoft.com, which was retired with the old host. Those links
+// no longer resolve; app.json's entry for that host can go in the next native
+// release.
 export const SITE_ORIGIN = 'https://kirtanplayer.com';
 
 export async function shareRendition(item: Playable, position: number, title: string) {

@@ -4,7 +4,7 @@
 # A git worktree brings across tracked files and nothing else, so a fresh one
 # has no node_modules and none of the `.env` files listed in `.worktreeinclude`
 # — the player then boots to a 500 reading "supabaseKey is required", and
-# `pnpm dev:player` fails with "turbo: command not found". This closes both
+# `pnpm dev:player` fails with "portless: command not found". This closes both
 # gaps. Ported from np-mono, which solves the same problem the same way.
 #
 # Skipped when running in the main checkout (checked by the caller).

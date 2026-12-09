@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 
 import { mergeRecent, parseRecentIds, playedSince, RECENT_LIMIT, withRecent } from './recent';
 import type { Playable } from './types';
