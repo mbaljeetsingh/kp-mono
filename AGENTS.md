@@ -73,9 +73,9 @@ CI (`.github/workflows/ci.yml`) runs tokens:check, theme:check, format:check, li
 
 ## Deployment
 
-Netlify today, one site per app (`apps/player/netlify.toml`, `apps/admin/netlify.toml`); each site needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (publishable key). Mobile builds go through EAS. Merging to `main` deploys the web apps, so anything that needs a migration first must say so before merge.
+Netlify until the Cloudflare cutover below, and it keeps building until it is retired: one site per app (`apps/player/netlify.toml`, `apps/admin/netlify.toml`); each site needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (publishable key). Mobile builds go through EAS. Merging to `main` deploys the web apps, so anything that needs a migration first must say so before merge.
 
-Cloudflare Workers is the target and is ready but not live: `apps/<app>/wrangler.jsonc` (static assets plus the BaniDB proxy Worker, `packages/api/src/banidb-proxy.ts`) and `.github/workflows/deploy.yml` (production on push to main, a preview version on PRs, only for apps whose workspace graph changed). The workflow is inert until the owner sets `CLOUDFLARE_DEPLOY` — that, not a merge, is the cutover; the checklist is in docs/architecture.md ("Building and shipping"). Never run `wrangler deploy`, `versions upload` or `login` yourself; `pnpm --filter @kp/<app> preview:cf` is the local check. Keep both hosts' rules in step until Netlify is retired.
+Cloudflare Workers takes over from Netlify: `apps/<app>/wrangler.jsonc` (static assets plus the BaniDB proxy Worker, `packages/api/src/banidb-proxy.ts`) and `.github/workflows/deploy.yml` (production on push to main, a preview version on PRs, only for apps whose workspace graph changed). The first push to main with that workflow deploys both apps and moves the domains; checks and rollback are in docs/architecture.md ("Building and shipping"). Never run `wrangler deploy`, `versions upload` or `login` yourself; `pnpm --filter @kp/<app> preview:cf` is the local check. Keep both hosts' rules in step until Netlify is retired.
 
 Mobile releases, all from `apps/mobile` on an up-to-date `main` (`apps/mobile/store/README.md` has the detail):
 

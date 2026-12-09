@@ -236,34 +236,35 @@ success rather than the last push, can't leave an app stale after a failed
 run. `pnpm --filter @kp/<app> preview:cf` builds and serves an app under
 `wrangler dev` locally (:8787 player, :8788 admin).
 
-Cutover, all the owner's — the workflow does nothing until step 3:
+Cutover is the merge that added deploy.yml: the push to main has no earlier
+successful deployment to diff from, so it deploys both apps, and the first
+`wrangler deploy` attaches the custom domains. Run without a terminal, as in CI,
+the pinned wrangler (4.171) tells Cloudflare to override the records that
+pointed at Netlify, so it swaps them itself after the upload succeeds.
 
-1. GitHub: secrets `CLOUDFLARE_API_TOKEN` (the "Edit Cloudflare Workers"
-   template, limited to this account and the kirtanplayer.com zone; whether it
-   covers attaching custom domains is unverified — if the first deploy fails
-   there, add Zone → DNS → Edit) and `CLOUDFLARE_ACCOUNT_ID`; variables `VITE_SUPABASE_URL` and
-   `VITE_SUPABASE_KEY` (the publishable pair Netlify holds).
-2. DNS on kirtanplayer.com: lower the TTLs of the apex A record and the
-   `contribute` CNAME (both to Netlify) a day ahead, and leave them in place.
-   Run without a terminal, as in CI, the pinned wrangler (4.171) tells Cloudflare to
-   override records that conflict with a custom domain, so the first deploy
-   swaps them itself after the upload succeeds. Deleting them first would
-   leave the apex with no address for a whole CI run. www can stay a CNAME to
-   Netlify, which redirects it to the apex, but Netlify's certificate for it
-   may not renew once the apex has left, so soon after, replace it with a
-   proxied record and a Redirect Rule (www → the apex, 301, path and query
-   kept).
-3. Set the variable `CLOUDFLARE_DEPLOY` to `true` and run the deploy workflow by
-   hand from main (workflow_dispatch deploys both), straight away: a pull
-   request pushed in between fails its preview, because `versions upload`
-   needs the Worker to exist. From then on, merging deploys.
-4. Check: `/`, `/search`, `/privacy/`,
+1. Before merging, GitHub needs secrets `CLOUDFLARE_API_TOKEN` (the "Edit
+   Cloudflare Workers" template, limited to this account and the
+   kirtanplayer.com zone; whether it covers attaching custom domains is
+   unverified — if the first deploy fails there, add Zone → DNS → Edit) and
+   `CLOUDFLARE_ACCOUNT_ID`, and variables `VITE_SUPABASE_URL` and
+   `VITE_SUPABASE_KEY` (the publishable pair Netlify holds). The account needs a
+   workers.dev subdomain for pull request previews.
+2. Pull requests opened before that first deploy fail their preview:
+   `versions upload` needs the Worker to exist.
+3. Check `/`, `/search` and `/banidb/shabads/1` (BaniDB's JSON, not HTML) on
+   both hosts, and on the player also `/privacy/` and
    `/.well-known/apple-app-site-association` (200, `application/json`, no
-   redirect) and `/banidb/shabads/1` (BaniDB's JSON, not HTML) on both hosts.
-5. Rollback: set `CLOUDFLARE_DEPLOY` back, detach the custom domains (Workers →
-   Settings → Domains), and recreate the two records: apex A `75.2.60.5`,
-   `contribute` CNAME `kirtanplayercontribute.netlify.app`. Netlify never
-   stopped building.
+   redirect). The admin ships neither file, so there those paths return the
+   SPA's HTML.
+4. www stays a CNAME to Netlify, which redirects it to the apex, but Netlify's
+   certificate for it may not renew once the apex has left. Soon after, make
+   that record proxied and add a Redirect Rule (www → the apex, 301, path and
+   query kept).
+5. Rollback: detach the custom domains (Workers → Settings → Domains), recreate
+   the two records (apex A `75.2.60.5`, `contribute` CNAME
+   `kirtanplayercontribute.netlify.app`), and disable the deploy workflow
+   (Actions → deploy → Disable) so the next merge doesn't re-attach them.
+   Netlify never stopped building.
 
 ## Known gaps
 

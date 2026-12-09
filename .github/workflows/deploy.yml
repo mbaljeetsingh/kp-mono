@@ -5,13 +5,11 @@
 # Pushes to main deploy production; a pull request uploads a version of each
 # app it touches, with a preview URL, without moving any traffic.
 #
-# Inert until the repository variable CLOUDFLARE_DEPLOY is 'true'. Netlify
-# serves production until the owner cuts over, and the first `wrangler deploy`
-# attaches kirtanplayer.com and contribute.kirtanplayer.com as custom domains,
-# replacing the DNS records that point at Netlify (wrangler overrides conflicts
-# when it has no terminal) — so flipping that variable is the cutover, not
-# merging this file. The
-# checklist is under "Building and shipping" in docs/architecture.md.
+# The first production deploy attaches kirtanplayer.com and
+# contribute.kirtanplayer.com as custom domains, replacing the DNS records that
+# pointed at Netlify (wrangler overrides conflicts when it has no terminal), so
+# the merge that added this file was the cutover. Checks and rollback are under
+# "Building and shipping" in docs/architecture.md.
 name: deploy
 on:
   push:
@@ -55,10 +53,9 @@ jobs:
     # unmerged code on both hosts, and record that commit as the base the next
     # push to main diffs against.
     if: >-
-      vars.CLOUDFLARE_DEPLOY == 'true' &&
-      (github.event_name == 'pull_request' &&
+      github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository ||
-      github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -80,7 +77,11 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          set -uo pipefail
+          # GitHub runs this with `bash -e`. Every check below reads its own
+          # exit code (jq -e answers "not found" with 1), and under -e the first
+          # unchanged app would end the step before `apps` is written, so no app
+          # would deploy at all.
+          set +e -uo pipefail
 
           # The newest deployment of this app's production environment whose
           # latest status is success. GitHub marks older ones inactive when a
