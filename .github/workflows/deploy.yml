@@ -6,9 +6,9 @@
 # app it touches, with a preview URL, without moving any traffic.
 #
 # Production deploys attach kirtanplayer.com and contribute.kirtanplayer.com as
-# custom domains (wrangler overrides conflicting DNS records when it has no
-# terminal). Checks and rollback are under "Building and shipping" in
-# docs/architecture.md.
+# custom domains. Cloudflare refuses a hostname that already has a DNS record
+# of its own (code 100117), so a custom domain's record is the Worker's alone.
+# Checks and rollback are under "Building and shipping" in docs/architecture.md.
 name: deploy
 on:
   push:
