@@ -239,7 +239,9 @@ afterAll(async () => {
   await contributor.from('profiles').update({ display_name: originalName }).eq('id', contributorId);
   // Publishing their work can promote a contributor (maybe_promote), and the
   // set_trust row moves them on purpose. Either way, put them back.
-  if ((await trustOf(contributorId)) !== 'contributor') await putBack(contributorId);
+  // Always, not only when trust moved: a putBack that failed in a finally
+  // after its demotion leaves a contributor still carrying the mark.
+  await putBack(contributorId);
 
   const left = await admin.from('renditions').select('id').like('name', `${TAG}%`);
   expect(left.data, 'fixture renditions left behind').toEqual([]);

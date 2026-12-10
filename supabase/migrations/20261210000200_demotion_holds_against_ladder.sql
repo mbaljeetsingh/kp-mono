@@ -12,17 +12,21 @@
 
 alter table profiles add column demoted_at timestamptz;
 
--- Demotions made before this migration. With the ladder running, a contributor
--- at 20+ published got there only by an admin lowering them (or blocking and
--- unblocking them), so mark exactly those; the users page shows each one, and
--- promoting by hand lifts it.
+-- Demotions made before this migration, marked as set_trust would have marked
+-- them. Every blocked account was lowered, and unblocking keeps the mark, so a
+-- legacy block must not come back to a ladder that re-promotes it. With the
+-- ladder running, a contributor at 20+ published got there only by an admin
+-- lowering them. The users page shows each one; promoting by hand lifts it.
 update profiles p
 set demoted_at = now()
-where p.trust = 'contributor'
-  and (
-    select count(*) from renditions r
-    where r.created_by = p.id and r.status = 'published'
-  ) >= 20;
+where p.trust = 'blocked'
+  or (
+    p.trust = 'contributor'
+    and (
+      select count(*) from renditions r
+      where r.created_by = p.id and r.status = 'published'
+    ) >= 20
+  );
 
 comment on column profiles.demoted_at is
   'When an admin last lowered this account''s trust; null once promoted by hand to trusted or above. maybe_promote skips a marked account.';
