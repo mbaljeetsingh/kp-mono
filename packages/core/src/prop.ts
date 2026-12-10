@@ -86,7 +86,7 @@ export function check<T>(
       why = fails(value)!;
     }
     throw new Error(
-      `Property failed (seed ${seed}, case ${run + 1} of ${total}; replay: KP_SEED=${seed} pnpm --filter <package> test).\n` +
+      `Property failed (seed ${seed}, case ${run + 1} of ${total}; replay: ${deep ? 'KP_DEEP=1 ' : ''}KP_SEED=${seed} pnpm --filter <package> test).\n` +
         `Smallest case: ${JSON.stringify(value)}\n${why}`
     );
   }

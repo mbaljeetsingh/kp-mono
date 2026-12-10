@@ -108,8 +108,8 @@ select set_eq(
     -- people's drafts, or two taggers segment the same recording; no anon
     -- grant (views.sql, recordings_recent_activity.sql).
     'recordings',
-    -- The auto-publish trial's report, for the owner in the SQL editor only:
-    -- revoked from every API role (rejected_scan_drafts.sql).
+    -- The auto-publish trial's report: anon and authenticated have no access;
+    -- only service_role keeps select (rejected_scan_drafts.sql).
     'scan_draft_outcomes'
   ]::text[],
   'every view in public is security_invoker, bar the allowlisted ones'

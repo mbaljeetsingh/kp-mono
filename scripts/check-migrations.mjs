@@ -26,20 +26,15 @@ const resolves = (ref) => {
   }
 };
 
-let base = process.argv[2] || 'origin/main';
+const base = process.argv[2] || 'origin/main';
 if (!resolves(base)) {
-  // A push to main after a force push names, as `before`, a commit nothing in
-  // the clone reaches any more. The PR that brought the change was checked; the
-  // commit itself still can be. Only for a bare sha, so a mistyped ref fails.
-  if (/^[0-9a-f]{40}$/.test(base) && resolves('HEAD~1')) {
-    console.warn(`check-migrations: ${base} is not in this clone; checking against HEAD~1.`);
-    base = 'HEAD~1';
-  } else {
-    console.error(
-      `check-migrations: cannot resolve ${base} (in CI the checkout needs fetch-depth: 0).`
-    );
-    process.exit(1);
-  }
+  // Including a push to main after a force push, whose `before` commit nothing
+  // in the clone reaches. No shorter range stands in for it: HEAD~1 alone
+  // would pass an edit made two commits back.
+  console.error(
+    `check-migrations: cannot resolve ${base} (in CI the checkout needs fetch-depth: 0).`
+  );
+  process.exit(1);
 }
 const mergeBase = git('merge-base', base, 'HEAD');
 
@@ -58,7 +53,9 @@ for (const path of git('ls-files', '--others', '--exclude-standard', '--', DIR).
   if (path) added.push(path);
 }
 
-const onBase = git('ls-tree', '--name-only', mergeBase, `${DIR}/`)
+// The target's own tip, not the fork point: a migration main gained since the
+// branch forked still has to sort before the new ones.
+const onBase = git('ls-tree', '--name-only', base, `${DIR}/`)
   .split('\n')
   .map((path) => path.slice(DIR.length + 1))
   .filter((name) => name.endsWith('.sql'))
