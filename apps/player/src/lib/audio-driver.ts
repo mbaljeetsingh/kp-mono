@@ -29,6 +29,12 @@ export function createWebAudioDriver(onStatus: (status: DriverStatus) => void): 
   // set it either.
 
   let timer: ReturnType<typeof setInterval> | null = null;
+  // The seek the current load is waiting to make. A new src abandons the old
+  // load, whose metadata then never arrives, so its seek stayed attached and
+  // fired on the next file's metadata instead: Next pressed twice quickly
+  // moved the second track to the first one's start, and the store, finding
+  // it past the second's end, skipped it (audio-driver.test.ts).
+  let pendingSeek: (() => void) | null = null;
 
   function report() {
     onStatus({
@@ -91,6 +97,7 @@ export function createWebAudioDriver(onStatus: (status: DriverStatus) => void): 
   return {
     load(url, startAt, nowPlaying) {
       announce(nowPlaying);
+      if (pendingSeek) el.removeEventListener('loadedmetadata', pendingSeek);
       el.src = url;
       // Assigning src resets the clock, so the seek has to follow it — and it
       // only lands once the browser knows the file is seekable.
@@ -98,7 +105,9 @@ export function createWebAudioDriver(onStatus: (status: DriverStatus) => void): 
         el.currentTime = startAt;
         report();
         el.removeEventListener('loadedmetadata', seek);
+        pendingSeek = null;
       };
+      pendingSeek = seek;
       el.addEventListener('loadedmetadata', seek);
     },
     play() {
@@ -110,6 +119,11 @@ export function createWebAudioDriver(onStatus: (status: DriverStatus) => void): 
       el.pause();
     },
     seek(seconds) {
+      // A seek replaces the one a load is still waiting to make. Before
+      // metadata the element keeps this as where to start, and the load's seek
+      // to the segment start would otherwise overwrite it when the file opens.
+      if (pendingSeek) el.removeEventListener('loadedmetadata', pendingSeek);
+      pendingSeek = null;
       el.currentTime = seconds;
       report();
     },

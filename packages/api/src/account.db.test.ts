@@ -40,11 +40,13 @@ let leaver: SupabaseClient;
 let leaverId: string;
 
 /**
- * Publishing needs a shabad and its main verse; an empty timing list keeps the
- * row out of align's queue, so the dispatch trigger has nothing to start (as
- * in standing.db.test.ts).
+ * Publishing needs a shabad and its main verse. A published fixture is in
+ * align's queue: line_timings is the pipeline's, and an API write of it is
+ * reset (renditions_keep_pipeline_columns), so a fixture can no longer keep
+ * itself out with an empty list. The dispatch trigger sends nothing without
+ * the Vault secret, which no local or CI database holds (as in permissions.db.test.ts).
  */
-const LINKED = { shabad_id: 1, main_verse_id: 1, line_timings: [] };
+const LINKED = { shabad_id: 1, main_verse_id: 1 };
 const email = `${TAG}@example.test`;
 
 beforeAll(async () => {

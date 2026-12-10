@@ -5,7 +5,8 @@
  * The card's TRUSTED_AT is a copy of the trigger's threshold, so this walks a
  * contributor to exactly that count: one short, still a contributor; the
  * publish that makes it, trusted. A drift between the two fails here rather
- * than as a bar that reads 20/20 under the word "contributor".
+ * than as a bar that reads 20/20 under the word "contributor". Then an admin
+ * demotes them, and the ladder must not hand the trust straight back.
  *
  * Same rules as permissions.db.test.ts: local stack only, the seed accounts,
  * every row tagged with this run and removed in afterAll, no source='scan'
@@ -38,15 +39,18 @@ async function signedIn(email: string): Promise<{ db: SupabaseClient; id: string
 }
 
 /**
- * Publishing needs a shabad and its main verse; an empty timing list keeps the
- * row out of align's queue, so the dispatch trigger has nothing to start (as
- * LINKED in permissions.db.test.ts).
+ * Publishing needs a shabad and its main verse. A published fixture is in
+ * align's queue: line_timings is the pipeline's, and an API write of it is
+ * reset (renditions_keep_pipeline_columns), so a fixture can no longer keep
+ * itself out with an empty list. The dispatch trigger sends nothing without
+ * the Vault secret, which no local or CI database holds (as in permissions.db.test.ts).
  */
-const LINKED = { shabad_id: 1, main_verse_id: 1, line_timings: [] };
+const LINKED = { shabad_id: 1, main_verse_id: 1 };
 
 let admin: SupabaseClient;
 let contributor: SupabaseClient;
 let contributorId: string;
+let trackId: string;
 let ids: string[] = [];
 let before: { published: number; pending: number };
 
@@ -75,6 +79,7 @@ beforeAll(async () => {
     .order('id')
     .limit(1)
     .single();
+  trackId = track!.id;
   const need = TRUSTED_AT - start.published;
   const { data, error } = await contributor
     .from('renditions')
@@ -134,4 +139,59 @@ it('the publish that makes the threshold promotes to trusted', async () => {
   // And the matrix agrees: trusted publishes its own work.
   const { data } = await contributor.rpc('authorize', { requested: 'renditions.publish' });
   expect(data).toBe(true);
+});
+
+// An admin's demotion is a judgment about the person, and the ladder must not
+// overrule it on the next publish.
+it('an admin can demote a promoted contributor, whose next work still publishes', async () => {
+  const { error } = await admin.rpc('set_trust', { target: contributorId, level: 'contributor' });
+  expect(error, error?.message).toBeNull();
+  expect((await fetchStanding(contributor, contributorId)).trust).toBe('contributor');
+
+  // One more draft, past the walk's spans, published by the admin as review would.
+  const { data, error: insertError } = await contributor
+    .from('renditions')
+    .insert({
+      track_id: trackId,
+      start_sec: TRUSTED_AT * 60,
+      end_sec: TRUSTED_AT * 60 + 60,
+      name: `${TAG} after demotion`,
+      ...LINKED,
+      created_by: contributorId,
+    })
+    .select('id');
+  expect(insertError, insertError?.message).toBeNull();
+  ids = data!.map((r) => r.id);
+  await publish(1);
+  expect((await fetchStanding(contributor, contributorId)).published).toBe(TRUSTED_AT + 1);
+});
+
+// Known bug: maybe_promote promotes anyone at or past the threshold whose trust
+// is 'contributor', and cannot tell a newcomer from someone an admin demoted, so
+// the demoted contributor's next published draft makes them trusted again.
+// Impact: an admin cannot take publishing rights away from someone with 20+
+// published; the next review hands them back. Remove .fails once fixed.
+it.fails('and a publish after the demotion leaves them a contributor', async () => {
+  expect((await fetchStanding(contributor, contributorId)).trust).toBe('contributor');
+});
+
+// contribution_stats answered anyone for any account, anon included through
+// the PUBLIC grant (20261210000100): created_by on published renditions names
+// the accounts, so every contributor's counts were public. The card asks only
+// about its reader; users.manage may ask about anyone, as admin_users() shows.
+it('contribution_stats answers its caller, and an admin, but nobody else', async () => {
+  const adminId = (await admin.auth.getUser()).data.user!.id;
+  const theirs = await contributor.rpc('contribution_stats', { person: adminId });
+  expect(theirs.error, theirs.error?.message).toBeNull();
+  expect(theirs.data, "a contributor reads another account's counts").toEqual([]);
+
+  const asAdmin = await admin.rpc('contribution_stats', { person: contributorId });
+  expect(asAdmin.error, asAdmin.error?.message).toBeNull();
+  expect(asAdmin.data).toHaveLength(1);
+
+  const anon = createClient(inject('supabaseUrl'), inject('supabaseKey'), {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const signedOut = await anon.rpc('contribution_stats', { person: contributorId });
+  expect(signedOut.error?.code, 'anon can call contribution_stats').toBe('42501');
 });

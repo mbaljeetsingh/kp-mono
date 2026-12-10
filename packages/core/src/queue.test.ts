@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
+import { check, type Rng, rng, shrinkArray } from '@kp/core/prop';
+
 import {
   onEnded,
   onNext,
@@ -12,6 +14,7 @@ import {
   shuffledQueue,
   unshuffledQueue,
 } from './queue';
+import { REPEAT_MODES, type RepeatMode } from './repeat';
 import type { Playable } from './types';
 
 const item = (id: string): Playable => ({ id, title: id, url: `https://x/${id}` });
@@ -190,5 +193,133 @@ describe('shuffling', () => {
     const restored = unshuffledQueue(list('c', 'y', 'a', 'x'), 2, ['a', 'b', 'c']);
     expect(ids(restored.items)).toEqual(['a', 'c', 'y', 'x']);
     expect(restored.index).toBe(0);
+  });
+});
+
+/*
+ * Seeded models. A recording queued twice is the same object twice (the store's
+ * addToQueue appends the item it was given), so the generators below build one
+ * object per id and reuse it for every copy.
+ */
+describe('queue, as a model', () => {
+  const ids = (items: { id: string }[]) => items.map((item) => item.id);
+
+  interface Queue {
+    ids: string[];
+    /** -1 (nothing played yet) to ids.length - 1. */
+    index: number;
+    /** Drives the shuffle, so a shrunk case replays the same order. */
+    shuffleSeed: number;
+  }
+  const queue =
+    (alphabet: (r: Rng, n: number) => string[]) =>
+    (r: Rng): Queue => {
+      const list = alphabet(r, r.int(0, 8));
+      return { ids: list, index: r.int(-1, list.length - 1), shuffleSeed: r.int(0, 2 ** 31) };
+    };
+  const shrinkQueue = ({ ids: list, index, shuffleSeed }: Queue): Queue[] => [
+    ...shrinkArray(list).map((smaller, at) => ({
+      ids: smaller,
+      index: at < index ? index - 1 : Math.min(index, smaller.length - 1),
+      shuffleSeed,
+    })),
+    ...(index > -1 ? [{ ids: list, index: index - 1, shuffleSeed }] : []),
+  ];
+
+  // Shuffle on, then off, as the store's toggleShuffle does it.
+  const roundTrip = ({ ids: list, index, shuffleSeed }: Queue) => {
+    const objects = new Map(list.map((id) => [id, item(id)]));
+    const items = list.map((id) => objects.get(id)!);
+    const order = ids(items);
+    const shuffled = shuffledQueue(items, index, rng(shuffleSeed).next);
+    const restored = unshuffledQueue(shuffled, index, order);
+    expect(ids(restored.items)).toEqual(order);
+    expect(restored.index).toBe(index);
+  };
+
+  it('puts back the order and the cursor when every id is different', () => {
+    check(
+      queue((_, n) => Array.from({ length: n }, (_, i) => `q${i}`)),
+      roundTrip,
+      { shrink: shrinkQueue }
+    );
+  });
+
+  /*
+   * Bug: unshuffledQueue ranks every copy of an id at the id's first place in
+   * the order, so all copies of a recording queued twice bunch up there. With
+   * one of them still to come, it lands behind the cursor.
+   * Impact: turning shuffle off skips the second copy; it never plays.
+   * Remove .fails once fixed.
+   */
+  it.fails('puts back the order and the cursor with a recording queued twice', () => {
+    check(
+      queue((r, n) => Array.from({ length: n }, () => r.pick(['a', 'b', 'c']))),
+      roundTrip,
+      { shrink: shrinkQueue }
+    );
+  });
+
+  // The smallest case the property shrinks to: the shuffle need not even move
+  // anything, since [a, b, a] unshuffled against its own order is [a, a, b].
+  it.fails('keeps a second copy where it was: [a, b, a], nothing played yet', () => {
+    const [a, b] = [item('a'), item('b')];
+    expect(ids(unshuffledQueue([a, b, a], -1, ['a', 'b', 'a']).items)).toEqual(['a', 'b', 'a']);
+  });
+
+  // The audit's case: [a, b, c, a] with b playing comes back as [a, a, b, c].
+  it.fails('keeps a second copy ahead of the cursor: [a, b, c, a] on b', () => {
+    const [a, b, c] = [item('a'), item('b'), item('c')];
+    const restored = unshuffledQueue([a, b, a, c], 1, ['a', 'b', 'c', 'a']);
+    expect(ids(restored.items)).toEqual(['a', 'b', 'c', 'a']);
+    expect(restored.index).toBe(1);
+  });
+
+  /*
+   * Any run of skips and endings, in every repeat mode, live or not, only ever
+   * asks to play an index the queue has. An out-of-range one would load
+   * undefined into the player.
+   */
+  it('never asks to play past either end of the queue', () => {
+    type Step = 'next' | 'previous' | 'ended';
+    interface Run {
+      length: number;
+      index: number;
+      repeat: RepeatMode;
+      steps: { step: Step; isLive: boolean; elapsed: number }[];
+    }
+    check(
+      (r): Run => {
+        const length = r.int(0, 5);
+        return {
+          length,
+          index: r.int(-1, length - 1),
+          repeat: r.pick(REPEAT_MODES),
+          steps: Array.from({ length: r.int(1, 20) }, () => ({
+            step: r.pick<Step>(['next', 'previous', 'ended']),
+            isLive: r.int(0, 4) === 0,
+            elapsed: r.int(0, 6),
+          })),
+        };
+      },
+      ({ length, index: start, repeat, steps }) => {
+        const items = Array.from({ length }, (_, i) => item(`q${i}`));
+        let index = start;
+        for (const { step, isLive, elapsed } of steps) {
+          const state = { items, index, repeat };
+          const advance =
+            step === 'next'
+              ? onNext(state, isLive)
+              : step === 'ended'
+                ? onEnded(state, isLive)
+                : onPrevious(state, elapsed);
+          if (advance.kind !== 'play') continue;
+          expect(advance.index).toBeGreaterThanOrEqual(0);
+          expect(advance.index).toBeLessThan(length);
+          index = advance.index;
+        }
+      },
+      { shrink: (run) => shrinkArray(run.steps).map((steps) => ({ ...run, steps })) }
+    );
   });
 });
