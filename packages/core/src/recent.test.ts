@@ -119,24 +119,23 @@ describe('recent list, as a model', () => {
   };
 
   /*
-   * Bug: playedSince cuts `now` at the old head, so a replay of the old head
-   * after anything else hides everything played before it. In the sign-in sync
+   * playedSince once cut `now` at the old head, so a replay of the old head
+   * after anything else hid everything played before it. In the sign-in sync
    * (@kp/api useRecentSync) that is what was played while the first read was on
-   * the wire: `fresh` comes back empty and setRecent(merged) overwrites it.
-   * Impact: a shabad played during sign-in, followed by the one played just
-   * before, drops off Recent on the device and never reaches the account.
-   * Remove .fails once fixed.
+   * the wire: `fresh` came back empty and setRecent(merged) overwrote it, so a
+   * shabad played during sign-in, followed by the one played just before,
+   * dropped off Recent and never reached the account.
    */
-  it.fails('sees every play it could see, whatever was replayed', () => {
+  it('sees every play it could see, whatever was replayed', () => {
     check(session, explainsNow, { shrink: shrinkSession });
   });
 
   // The smallest case the property shrinks to: list [x], then y and x again.
-  it.fails('keeps a play made before a replay of the old head', () => {
+  it('keeps a play made before a replay of the old head', () => {
     expect(playedSince(['x'], ['x', 'y'])).toEqual(['x', 'y']);
   });
 
-  it.fails('keeps the audit case: [x, a], then y and x again', () => {
+  it('keeps the audit case: [x, a], then y and x again', () => {
     expect(playedSince(['x', 'a'], ['x', 'y', 'a'])).toContain('y');
   });
 

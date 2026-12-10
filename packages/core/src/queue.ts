@@ -116,18 +116,24 @@ export function shuffledQueue(
  * the order it was added; anything removed since simply does not come back. The
  * cursor follows its position rather than its item: a recording queued twice is
  * the same object both times, and looking it up would land on the earlier copy.
+ *
+ * Each copy of an id takes the next of that id's places in `order`, in queue
+ * order. Ranking every copy at the id's first place bunched them together there,
+ * and a second copy still to come landed behind the cursor and never played.
  */
 export function unshuffledQueue(
   items: Playable[],
   index: number,
   order: readonly string[]
 ): { items: Playable[]; index: number } {
-  const ranks = new Map<string, number>();
+  const places = new Map<string, number[]>();
   order.forEach((id, at) => {
-    if (!ranks.has(id)) ranks.set(id, at);
+    const list = places.get(id);
+    if (list) list.push(at);
+    else places.set(id, [at]);
   });
   const restored = items
-    .map((item, at) => ({ item, at, rank: ranks.get(item.id) ?? order.length }))
+    .map((item, at) => ({ item, at, rank: places.get(item.id)?.shift() ?? order.length }))
     .sort((a, b) => a.rank - b.rank);
   const cursor = restored.findIndex(({ at }) => at === index);
   return { items: restored.map(({ item }) => item), index: cursor < 0 ? index : cursor };
