@@ -94,12 +94,13 @@ function invalid(res: Result, message: RegExp) {
 }
 
 /**
- * Linked, and already timed. Publishing needs a shabad, and a published
- * rendition with one and no line_timings is align's queue, which the dispatch
- * trigger would try to start a workflow for. An empty timing list is "timed,
- * nothing to show", so the fixture stays out of the queue.
+ * Publishing needs a shabad and its main verse. A published fixture is in
+ * align's queue: line_timings is the pipeline's, and an API write of it is
+ * reset (renditions_keep_pipeline_columns), so a fixture can no longer keep
+ * itself out with an empty list. The dispatch trigger sends nothing without
+ * the Vault secret, which no local or CI database holds (AGENTS.md).
  */
-const LINKED = { shabad_id: 1, main_verse_id: 1, line_timings: [] };
+const LINKED = { shabad_id: 1, main_verse_id: 1 };
 
 /** Allowed, and touched exactly `n` rows. */
 function allowed(res: Result, n?: number) {

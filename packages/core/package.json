@@ -9,7 +9,8 @@
     "./repeat": "./src/repeat.ts",
     "./types": "./src/types.ts",
     "./stations": "./src/stations.ts",
-    "./artwork": "./src/artwork.ts"
+    "./artwork": "./src/artwork.ts",
+    "./prop": "./src/prop.ts"
   },
   "scripts": {
     "test": "vp test run",

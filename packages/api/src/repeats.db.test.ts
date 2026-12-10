@@ -70,7 +70,6 @@ beforeAll(async () => {
     end_sec: start_sec + 60,
     name: TAG,
     shabad_id: SHABAD,
-    line_timings: [],
     created_by: adminId,
   });
   const { error: insert } = await admin

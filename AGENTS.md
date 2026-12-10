@@ -27,13 +27,15 @@ pnpm --filter @kp/mobile ios                 # native build + simulator; then `n
 pnpm db:start                                # local Supabase: API :54521, DB :54522, Studio :54523
 pnpm lint && pnpm typecheck && pnpm test     # CI runs these, plus the checks below
 pnpm format:check && pnpm tokens:check && pnpm theme:check && pnpm build
+pnpm migrations:check                        # no migration already on main changed
+pnpm test:db && pnpm test:sql                # permission matrix + pgTAP catalog, local stack
 pnpm pipeline                                # scan then align against the local stack
 cd packages/aligner && uv venv && uv pip install -e .   # once, for the Python tools
 ```
 
 Tooling is Vite+ (docs in `node_modules/vite-plus/docs`); the root `vite.config.ts` holds the lint (Oxlint), format (Oxfmt) and task-cache config, and each app keeps its own `vite.config.ts`. `typecheck`, `test` and `build` run every package through `vp run -r` — type checks stay `tsc --noEmit` — and replay an unchanged package from the cache; a `VITE_*` variable or an app's `.env` changing is a cache miss, so a cached bundle never points at the wrong database. Tests import from `vite-plus/test`.
 
-CI (`.github/workflows/ci.yml`) runs tokens:check, theme:check, format:check, lint, typecheck, test and build on every PR. `scan.yml`/`align.yml` start as soon as there is work — a database trigger dispatches them (`supabase/migrations/20260930000000_dispatch_scan_and_align.sql`) — and also run nightly as a sweep; the nightly scan then scans up to eight recordings nobody asked for (ragi-wise, untagged: #41). `crawl.yml` runs weekly. All run against the deployed project. `scan.yml` can also be run by hand with a `track_id` (one queued recording), `backfill` (the nightly eight) or `eval` (read-only measurement of the scan against published tags).
+CI (`.github/workflows/ci.yml`) runs migrations:check, tokens:check, theme:check, format:check, lint, typecheck, test and build on every PR, and in a second job test:db and test:sql against a fresh local stack. `scan.yml`/`align.yml` start as soon as there is work — a database trigger dispatches them (`supabase/migrations/20260930000000_dispatch_scan_and_align.sql`) — and also run nightly as a sweep; the nightly scan then scans up to eight recordings nobody asked for (ragi-wise, untagged: #41). `crawl.yml` runs weekly. All run against the deployed project. `scan.yml` can also be run by hand with a `track_id` (one queued recording), `backfill` (the nightly eight) or `eval` (read-only measurement of the scan against published tags).
 
 ## Supabase — read this before touching the database
 
@@ -56,7 +58,7 @@ CI (`.github/workflows/ci.yml`) runs tokens:check, theme:check, format:check, li
 - **Data access goes through `@kp/api`** (queries, schemas, hooks); domain rules through `@kp/core`. Apps don't talk to Supabase or re-derive those rules themselves.
 - **Oxlint enforces the rules of hooks** (eslint-plugin-react-hooks, loaded as `react-hooks-js`, so a suppression reads `// oxlint-disable-next-line react-hooks-js/<rule>`) — that's where this codebase's bugs have lived. Don't write refs during render; see the known-warnings note in architecture.md before "fixing" one. Lint is type-aware: an un-awaited promise is an error (`void` it if letting it go is deliberate).
 - **Comments explain why**, often with the incident that forced the code. Match the density of the file you're in; keep a comment accurate when the code under it changes.
-- **Tests**: Vitest (through `vp test`), in `core`, `playback` and `api`. There is no E2E; UI changes are verified in the browser (preview tools / Simulator) before they're called done.
+- **Tests**: Vitest (through `vp test`), in `core`, `playback`, `api` and the player's audio driver. Property and model tests use `@kp/core/prop`: a fixed seed in CI, `KP_DEEP=1` for a deep random run, `KP_SEED=<n>` to replay a failure — set on the package's own run (`KP_DEEP=1 pnpm --filter @kp/core test`), since `pnpm test` replays its cache and ignores both. A known bug a check found is pinned with `it.fails` and its smallest case until the fix lands; remove the `.fails` with the fix. There is no E2E; UI changes are verified in the browser (preview tools / Simulator) before they're called done.
 - **Design**: gold palette, Newsreader for Latin and Noto Serif Gurmukhi for Gurbani (Google Fonts), three text tiers; mockup first for new UI.
 - **Commits and PR titles**: `area[, area]: what changed, in plain words` — e.g. `aligner: …`, `player, mobile: …`, lowercase area, no conventional-commit prefixes.
 - Don't add dependencies without asking; one used by more than one package goes in the `pnpm-workspace.yaml` catalog (`"catalog:"`). Formatting is Oxfmt, with Prettier's settings; a PostToolUse hook formats edited files.

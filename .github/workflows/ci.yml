@@ -29,6 +29,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+        with:
+          # The migration check needs the merge base with the target branch.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
@@ -36,6 +39,15 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+
+      # Migrations are applied in production; an edit to one changes the repo
+      # and never the database. This fails on a modified, deleted, renamed or
+      # out-of-order migration against what the branch is merging into (on a
+      # push to main, against the commit it replaced).
+      # Through env, not pasted into the script: a branch name is not shell-safe.
+      - run: pnpm migrations:check "$MIGRATIONS_BASE"
+        env:
+          MIGRATIONS_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before || 'origin/main' }}
 
       # tokens-native.css and colors.ts are generated from tokens.css, and
       # nothing until now regenerated them. Editing the palette without running
@@ -110,3 +122,10 @@ jobs:
           -x studio,imgproxy,edge-runtime,logflare,vector,realtime,mailpit,postgres-meta,supavisor
 
       - run: pnpm test:db
+
+      # The catalog checks (supabase/tests/*.test.sql, pgTAP, which ships in
+      # the Supabase image): RLS on every table, search_path on every definer
+      # function, and exact lists of what anon may execute and which views
+      # bypass RLS. Supabase grants the API roles everything on a new public
+      # object, so one forgotten revoke in a future migration fails here.
+      - run: pnpm test:sql

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
+import { check, type Rng, shrinkArray } from '@kp/core/prop';
+
 import { mergeRecent, parseRecentIds, playedSince, RECENT_LIMIT, withRecent } from './recent';
 import type { Playable } from './types';
 
@@ -71,5 +73,93 @@ describe('parseRecentIds', () => {
 
   it('drops entries that are not ids', () => {
     expect(parseRecentIds('["a",1,null]')).toEqual(['a']);
+  });
+});
+
+/*
+ * Seeded models over random plays. The alphabet is small so replays are common,
+ * and the sequences are short enough that RECENT_LIMIT never cuts (the cap has
+ * its own property below).
+ */
+describe('recent list, as a model', () => {
+  const ALPHABET = ['a', 'b', 'c', 'd', 'e'];
+  const play = (ids: readonly string[], plays: readonly string[]) =>
+    plays.reduce((list, id) => withRecent(list, item(id)), ids);
+
+  interface Session {
+    /** Plays that built the list the sync read before going on the wire. */
+    before: string[];
+    /** Plays made while it was out. */
+    during: string[];
+  }
+  const session = (r: Rng): Session => {
+    const plays = (max: number) => Array.from({ length: r.int(0, max) }, () => r.pick(ALPHABET));
+    return { before: plays(8), during: plays(6) };
+  };
+  const shrinkSession = ({ before, during }: Session): Session[] => [
+    ...shrinkArray(before).map((b) => ({ before: b, during })),
+    ...shrinkArray(during).map((d) => ({ before, during: d })),
+  ];
+
+  /*
+   * What playedSince has to get right. Not "every play since": a replay of the
+   * old head alone leaves the list exactly as it was, so no function of the two
+   * lists can see it. What it can always see is (1) an id the old list never
+   * had, and (2) enough to rebuild the new list from the old one, which is the
+   * same as saying no play it could have seen went missing.
+   */
+  const explainsNow = ({ before, during }: Session) => {
+    const earlier = play([], before);
+    const now = play(earlier, during);
+    const since = playedSince(earlier, now);
+    for (const id of during) {
+      if (!earlier.includes(id)) expect(since, `${id} was new`).toContain(id);
+    }
+    expect(mergeRecent(since, earlier)).toEqual(now);
+  };
+
+  /*
+   * Bug: playedSince cuts `now` at the old head, so a replay of the old head
+   * after anything else hides everything played before it. In the sign-in sync
+   * (@kp/api useRecentSync) that is what was played while the first read was on
+   * the wire: `fresh` comes back empty and setRecent(merged) overwrites it.
+   * Impact: a shabad played during sign-in, followed by the one played just
+   * before, drops off Recent on the device and never reaches the account.
+   * Remove .fails once fixed.
+   */
+  it.fails('sees every play it could see, whatever was replayed', () => {
+    check(session, explainsNow, { shrink: shrinkSession });
+  });
+
+  // The smallest case the property shrinks to: list [x], then y and x again.
+  it.fails('keeps a play made before a replay of the old head', () => {
+    expect(playedSince(['x'], ['x', 'y'])).toEqual(['x', 'y']);
+  });
+
+  it.fails('keeps the audit case: [x, a], then y and x again', () => {
+    expect(playedSince(['x', 'a'], ['x', 'y', 'a'])).toContain('y');
+  });
+
+  /*
+   * What holds today, over a wide alphabet and long runs so the cap does apply:
+   * the list never lists one twice, never outgrows RECENT_LIMIT, and the latest
+   * play is first.
+   */
+  it('stays deduped, capped, and latest first, play after play', () => {
+    const ids = Array.from({ length: RECENT_LIMIT + 20 }, (_, i) => `r${i}`);
+    check(
+      (r) => Array.from({ length: r.int(0, 120) }, () => r.pick(ids)),
+      (plays) => {
+        let list: readonly string[] = [];
+        for (const id of plays) {
+          list = withRecent(list, item(id));
+          expect(list[0]).toBe(id);
+          expect(new Set(list).size).toBe(list.length);
+          expect(list.length).toBeLessThanOrEqual(RECENT_LIMIT);
+        }
+        expect(list.length).toBe(Math.min(new Set(plays).size, RECENT_LIMIT));
+      },
+      { runs: 200, shrink: shrinkArray }
+    );
   });
 });
