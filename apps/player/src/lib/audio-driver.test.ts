@@ -19,8 +19,10 @@ import { createWebAudioDriver } from './audio-driver';
  * An `<audio>` as far as the driver can tell, following the HTML load
  * algorithm where it matters: setting `src` (even to the same URL) abandons
  * the previous fetch, whose `loadedmetadata` then never fires, resets the clock
- * and marks a playing element paused without a `pause` event. Metadata arrives
- * only when the test says so.
+ * and marks a playing element paused without a `pause` event. It does not
+ * clear a seek held before metadata: the spec resets that only once it has been
+ * applied, so one made during an abandoned load lands on the next file. Metadata
+ * arrives only when the test says so.
  */
 class FakeAudio extends EventTarget {
   preload = '';
@@ -41,7 +43,6 @@ class FakeAudio extends EventTarget {
     this.readyState = 0;
     this.duration = NaN;
     this.#time = 0;
-    this.#held = 0;
     this.paused = true;
   }
   get currentTime() {
@@ -146,6 +147,41 @@ describe('web audio driver', () => {
     expect(store.getState().position).toBe(650);
   });
 
+  // Setting src fires no `pause`, so the previous track's status timer runs on
+  // through the next load. It read the element's clock, which says 0 until
+  // metadata, and wiped the scrub from the store within 100 ms; Previous in
+  // that window read the position as before B's start and went back to A.
+  it('keeps showing a scrub made during a load while the old timer runs', () => {
+    const items = [at('a', 'F1', 100, 200), at('b', 'F2', 600, 900)];
+    const { el, store, tick } = harness(items, 0);
+    el.arriveMetadata();
+    tick();
+    store.getState().playAt(1);
+    store.getState().seek(700);
+
+    vi.advanceTimersByTime(300);
+
+    expect(store.getState().current?.id).toBe('b');
+    expect(store.getState().position).toBe(700);
+  });
+
+  // A scrub during A's load, then B chosen before A opened: the element held
+  // 2500 as where to start, carried it to B's file, and applied it before
+  // loadedmetadata, where report() told the store B was at 2500, past its end,
+  // and the store skipped B.
+  it('drops a seek made during a load the listener then left', () => {
+    const items = [at('a', 'F1', 2400, 2700), at('b', 'F2', 600, 900), at('c', 'F3', 0, 300)];
+    const { el, store } = harness(items, 0);
+    store.getState().seek(2500);
+    expect(store.getState().position).toBe(2500);
+    store.getState().playAt(1);
+
+    el.arriveMetadata();
+
+    expect(store.getState().current?.id).toBe('b');
+    expect(el.currentTime).toBe(600);
+  });
+
   // The seek for a load whose metadata never came stayed attached and fired on
   // B's metadata: the element jumped to 2400, past B's end, and the store
   // skipped B. A listener who tapped another shabad while the first was still
@@ -180,6 +216,7 @@ describe('web audio driver', () => {
 
 type Op =
   | { op: 'playAt'; index: number }
+  | { op: 'seek'; offset: number }
   | { op: 'next' | 'previous' | 'toggle' | 'metadata' }
   | { op: 'tick'; times: number };
 
@@ -203,8 +240,10 @@ function generate(r: Rng) {
       'metadata',
       'metadata',
       'tick',
+      'seek',
     ] as const);
     if (kind === 'playAt') return { op: kind, index: r.int(0, QUEUE.length - 1) };
+    if (kind === 'seek') return { op: kind, offset: r.int(0, 3) };
     if (kind === 'tick') return { op: kind, times: r.int(1, 15) };
     return { op: kind };
   });
@@ -221,10 +260,13 @@ function holdsTheChoice({ first, ops }: { first: number; ops: Op[] }) {
   let chosen = store.getState().current;
   for (const step of ops) {
     if (step.op === 'metadata') {
+      // Only a load that lands has a seek to check: at the end of the queue the
+      // clock stops a tick past the last segment, and nothing arrives then.
+      const landing = el.readyState === 0;
       el.arriveMetadata();
       const now = store.getState().current;
       if (now !== chosen) throw new Error(`metadata moved ${chosen?.id} to ${now?.id}`);
-      if (el.currentTime < chosen!.startSec! || el.currentTime > chosen!.endSec!)
+      if (landing && (el.currentTime < chosen!.startSec! || el.currentTime > chosen!.endSec!))
         throw new Error(`${chosen!.id} is at ${el.currentTime}`);
     } else if (step.op === 'tick') {
       for (let i = 0; i < step.times; i++) {
@@ -235,6 +277,9 @@ function holdsTheChoice({ first, ops }: { first: number; ops: Op[] }) {
         if (!runsOut) throw new Error(`a tick moved ${chosen?.id} to ${now?.id} early`);
         chosen = now;
       }
+    } else if (step.op === 'seek') {
+      // A scrub inside what is chosen, loaded or not.
+      store.getState().seek(chosen!.startSec! + step.offset);
     } else {
       if (step.op === 'playAt') store.getState().playAt(step.index);
       else store.getState()[step.op]();

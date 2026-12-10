@@ -42,11 +42,20 @@ export function mergeRecent(
 
 /**
  * What was played on top of `earlier`. Each play moves to the front, so these are
- * whatever now sits ahead of the old head, a replay of an old entry included.
+ * the shortest run at the front of `now` that rebuilds it over `earlier`, a
+ * replay of an old entry included. Not "what sits ahead of the old head": a
+ * replay of that head after anything else put it back in front, and hid every
+ * play before it. A replay of the head alone changes nothing, so no function of
+ * the two lists can see it. A `now` that is no such rebuild (a list replaced
+ * underneath) counts whole.
  */
 export function playedSince(earlier: readonly string[], now: readonly string[]): readonly string[] {
-  const head = earlier[0];
-  return head === undefined ? now : now.slice(0, Math.max(0, now.indexOf(head)));
+  for (let k = 0; k < now.length; k++) {
+    const since = now.slice(0, k);
+    const rebuilt = mergeRecent(since, earlier);
+    if (rebuilt.length === now.length && rebuilt.every((id, at) => id === now[at])) return since;
+  }
+  return now;
 }
 
 /** A stored value. Anything corrupt or stale reads as nothing played. */

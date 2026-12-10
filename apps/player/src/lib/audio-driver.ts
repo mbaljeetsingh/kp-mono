@@ -35,10 +35,31 @@ export function createWebAudioDriver(onStatus: (status: DriverStatus) => void): 
   // moved the second track to the first one's start, and the store, finding
   // it past the second's end, skipped it (audio-driver.test.ts).
   let pendingSeek: (() => void) | null = null;
+  // Where that seek goes. Until it lands the element's clock reads 0, and the
+  // status timer, which setting src does not stop, would report that instead.
+  let pendingAt = 0;
+
+  // Seek once the file is seekable, replacing any seek still waiting. Never by
+  // setting currentTime before metadata: the element holds that as the
+  // default playback start position, which the spec clears only once applied,
+  // so a load abandoned before it opened carried it into the next file, ahead
+  // of every loadedmetadata listener.
+  function seekOnMetadata(seconds: number) {
+    if (pendingSeek) el.removeEventListener('loadedmetadata', pendingSeek);
+    const seek = () => {
+      el.currentTime = seconds;
+      report();
+      el.removeEventListener('loadedmetadata', seek);
+      pendingSeek = null;
+    };
+    pendingSeek = seek;
+    pendingAt = seconds;
+    el.addEventListener('loadedmetadata', seek);
+  }
 
   function report() {
     onStatus({
-      position: el.currentTime,
+      position: pendingSeek ? pendingAt : el.currentTime,
       duration: Number.isFinite(el.duration) ? el.duration : 0,
       playing: !el.paused,
     });
@@ -97,18 +118,10 @@ export function createWebAudioDriver(onStatus: (status: DriverStatus) => void): 
   return {
     load(url, startAt, nowPlaying) {
       announce(nowPlaying);
-      if (pendingSeek) el.removeEventListener('loadedmetadata', pendingSeek);
       el.src = url;
       // Assigning src resets the clock, so the seek has to follow it — and it
       // only lands once the browser knows the file is seekable.
-      const seek = () => {
-        el.currentTime = startAt;
-        report();
-        el.removeEventListener('loadedmetadata', seek);
-        pendingSeek = null;
-      };
-      pendingSeek = seek;
-      el.addEventListener('loadedmetadata', seek);
+      seekOnMetadata(startAt);
     },
     play() {
       // A refused play must not leave the transport claiming to be playing —
@@ -119,11 +132,14 @@ export function createWebAudioDriver(onStatus: (status: DriverStatus) => void): 
       el.pause();
     },
     seek(seconds) {
-      // A seek replaces the one a load is still waiting to make. Before
-      // metadata the element keeps this as where to start, and the load's seek
-      // to the segment start would otherwise overwrite it when the file opens.
-      if (pendingSeek) el.removeEventListener('loadedmetadata', pendingSeek);
-      pendingSeek = null;
+      // While a load is waiting, the scrub replaces its seek (the segment
+      // start would otherwise win when the file opens), and a later load drops
+      // it. Reported as the seek it waits to make (report()).
+      if (pendingSeek) {
+        seekOnMetadata(seconds);
+        report();
+        return;
+      }
       el.currentTime = seconds;
       report();
     },

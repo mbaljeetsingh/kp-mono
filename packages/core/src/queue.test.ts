@@ -176,11 +176,13 @@ describe('shuffling', () => {
     expect(ids(newToQueue(list('a', 'b'), list('b', 'c')))).toEqual(['c']);
   });
 
+  // The second a was queued after shuffling (order has one), so it is an
+  // addition: it stays at the end, and the cursor stays on it.
   it('keeps the cursor on the right copy of a recording queued twice', () => {
     const [a, b] = list('a', 'b');
     const restored = unshuffledQueue([a!, b!, a!], 2, ['a', 'b']);
-    expect(ids(restored.items)).toEqual(['a', 'a', 'b']);
-    expect(restored.index).toBe(1);
+    expect(ids(restored.items)).toEqual(['a', 'b', 'a']);
+    expect(restored.index).toBe(2);
   });
 
   it('restores the order, with the cursor still on what is playing', () => {
@@ -246,13 +248,11 @@ describe('queue, as a model', () => {
   });
 
   /*
-   * Bug: unshuffledQueue ranks every copy of an id at the id's first place in
-   * the order, so all copies of a recording queued twice bunch up there. With
-   * one of them still to come, it lands behind the cursor.
-   * Impact: turning shuffle off skips the second copy; it never plays.
-   * Remove .fails once fixed.
+   * unshuffledQueue once ranked every copy of an id at the id's first place in
+   * the order, so all copies of a recording queued twice bunched up there, and
+   * one still to come landed behind the cursor: turning shuffle off skipped it.
    */
-  it.fails('puts back the order and the cursor with a recording queued twice', () => {
+  it('puts back the order and the cursor with a recording queued twice', () => {
     check(
       queue((r, n) => Array.from({ length: n }, () => r.pick(['a', 'b', 'c']))),
       roundTrip,
@@ -260,15 +260,15 @@ describe('queue, as a model', () => {
     );
   });
 
-  // The smallest case the property shrinks to: the shuffle need not even move
-  // anything, since [a, b, a] unshuffled against its own order is [a, a, b].
-  it.fails('keeps a second copy where it was: [a, b, a], nothing played yet', () => {
+  // The smallest case the property shrank to: the shuffle need not even move
+  // anything, since [a, b, a] unshuffled against its own order came back [a, a, b].
+  it('keeps a second copy where it was: [a, b, a], nothing played yet', () => {
     const [a, b] = [item('a'), item('b')];
     expect(ids(unshuffledQueue([a, b, a], -1, ['a', 'b', 'a']).items)).toEqual(['a', 'b', 'a']);
   });
 
-  // The audit's case: [a, b, c, a] with b playing comes back as [a, a, b, c].
-  it.fails('keeps a second copy ahead of the cursor: [a, b, c, a] on b', () => {
+  // The audit's case: [a, b, c, a] with b playing came back as [a, a, b, c].
+  it('keeps a second copy ahead of the cursor: [a, b, c, a] on b', () => {
     const [a, b, c] = [item('a'), item('b'), item('c')];
     const restored = unshuffledQueue([a, b, a, c], 1, ['a', 'b', 'c', 'a']);
     expect(ids(restored.items)).toEqual(['a', 'b', 'c', 'a']);
