@@ -6,12 +6,15 @@
  * contributor to exactly that count: one short, still a contributor; the
  * publish that makes it, trusted. A drift between the two fails here rather
  * than as a bar that reads 20/20 under the word "contributor". Then an admin
- * demotes them, and the ladder must not hand the trust straight back.
+ * demotes them, and the ladder must not hand the trust straight back until an
+ * admin raises them again.
  *
  * Same rules as permissions.db.test.ts: local stack only, the seed accounts,
  * every row tagged with this run and removed in afterAll, no source='scan'
  * rows (whose deletion records a rejection), and the contributor put back to
- * `contributor` whatever happens.
+ * `contributor`, with no demotion mark, whatever happens. Only promoting by
+ * hand clears a mark through the API, which would leave them trusted, so the
+ * reset clears it with the local stack's secret key.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, expect, inject, it } from 'vite-plus/test';
@@ -48,6 +51,7 @@ async function signedIn(email: string): Promise<{ db: SupabaseClient; id: string
 const LINKED = { shabad_id: 1, main_verse_id: 1 };
 
 let admin: SupabaseClient;
+let service: SupabaseClient;
 let contributor: SupabaseClient;
 let contributorId: string;
 let trackId: string;
@@ -60,7 +64,17 @@ async function publish(n: number) {
   expect(error, error?.message).toBeNull();
 }
 
+/** The mark as admin_users() reports it, which is what the users page shows. */
+async function markOf(id: string): Promise<string | null | undefined> {
+  const { data, error } = await admin.rpc('admin_users');
+  expect(error, error?.message).toBeNull();
+  return (data as { id: string; demoted_at: string | null }[]).find((p) => p.id === id)?.demoted_at;
+}
+
 beforeAll(async () => {
+  service = createClient(inject('supabaseUrl'), inject('supabaseSecretKey'), {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
   ({ db: admin } = await signedIn('admin@kirtanplayer.com'));
   ({ db: contributor, id: contributorId } = await signedIn('contributor@kirtanplayer.com'));
 
@@ -71,6 +85,12 @@ beforeAll(async () => {
     TRUSTED_AT - 1
   );
   before = start;
+  const { data: own } = await contributor
+    .from('profiles')
+    .select('demoted_at')
+    .eq('id', contributorId)
+    .single();
+  expect(own?.demoted_at, 'the seed contributor carries a demotion mark').toBeNull();
 
   const { data: track } = await admin
     .from('tracks')
@@ -101,10 +121,14 @@ beforeAll(async () => {
 afterAll(async () => {
   if (!admin || !contributor) return;
   await admin.from('renditions').delete().like('name', `${TAG}%`);
-  const { data } = await admin.from('profiles').select('trust').eq('id', contributorId).single();
-  if (data?.trust !== 'contributor') {
-    await admin.rpc('set_trust', { target: contributorId, level: 'contributor' });
-  }
+  const reset = await admin.rpc('set_trust', { target: contributorId, level: 'contributor' });
+  expect(reset.error, reset.error?.message).toBeNull();
+  // A marked seed contributor fails the next run's promotion.
+  const cleared = await service
+    .from('profiles')
+    .update({ demoted_at: null })
+    .eq('id', contributorId);
+  expect(cleared.error, cleared.error?.message).toBeNull();
   const left = await admin.from('renditions').select('id').like('name', `${TAG}%`);
   expect(left.data, 'fixture renditions left behind').toEqual([]);
 });
@@ -116,6 +140,7 @@ it('counts a draft as pending, and a publish moves it across', async () => {
     trust: 'contributor',
     published: before.published,
     pending: before.pending + drafts,
+    held: false,
   });
 
   await publish(1);
@@ -166,13 +191,50 @@ it('an admin can demote a promoted contributor, whose next work still publishes'
   expect((await fetchStanding(contributor, contributorId)).published).toBe(TRUSTED_AT + 1);
 });
 
-// Known bug: maybe_promote promotes anyone at or past the threshold whose trust
-// is 'contributor', and cannot tell a newcomer from someone an admin demoted, so
-// the demoted contributor's next published draft makes them trusted again.
-// Impact: an admin cannot take publishing rights away from someone with 20+
-// published; the next review hands them back. Remove .fails once fixed.
-it.fails('and a publish after the demotion leaves them a contributor', async () => {
+// maybe_promote once promoted anyone at or past the threshold whose trust was
+// 'contributor', so the publish above made the demoted contributor trusted
+// again: an admin could not take publishing rights from anyone with 20+
+// published. set_trust now marks the demotion and the ladder skips the mark.
+it('and a publish after the demotion leaves them a contributor', async () => {
+  const s = await fetchStanding(contributor, contributorId);
+  expect(s.trust).toBe('contributor');
+  // Their card stops promising the promotion, and the users page shows why.
+  expect(s.held).toBe(true);
+  expect(await markOf(contributorId), 'admin_users() shows no demotion mark').not.toBeNull();
+});
+
+// A block and its lifting say nothing about their work: lifting the mark there
+// would let the next publish hand back what the block took away.
+it('unblocking keeps the mark, and the next publish leaves them a contributor', async () => {
+  for (const level of ['blocked', 'contributor'] as const) {
+    const { error } = await admin.rpc('set_trust', { target: contributorId, level });
+    expect(error, error?.message).toBeNull();
+  }
+
+  const { data, error } = await contributor
+    .from('renditions')
+    .insert({
+      track_id: trackId,
+      start_sec: TRUSTED_AT * 60 + 60,
+      end_sec: TRUSTED_AT * 60 + 120,
+      name: `${TAG} after unblocking`,
+      ...LINKED,
+      created_by: contributorId,
+    })
+    .select('id');
+  expect(error, error?.message).toBeNull();
+  ids = data!.map((r) => r.id);
+  await publish(1);
   expect((await fetchStanding(contributor, contributorId)).trust).toBe('contributor');
+  expect(await markOf(contributorId)).not.toBeNull();
+});
+
+// The mark is the admin's to lift, by promoting them by hand.
+it('promoting by hand lifts the mark', async () => {
+  const { error } = await admin.rpc('set_trust', { target: contributorId, level: 'trusted' });
+  expect(error, error?.message).toBeNull();
+  expect(await markOf(contributorId)).toBeNull();
+  expect((await fetchStanding(contributor, contributorId)).held).toBe(false);
 });
 
 // contribution_stats answered anyone for any account, anon included through

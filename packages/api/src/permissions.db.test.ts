@@ -132,6 +132,20 @@ async function trustOf(id: string): Promise<string | undefined> {
   return data?.trust;
 }
 
+/**
+ * The seed contributor back to a plain contributor. set_trust marks a demotion
+ * (demoted_at) and maybe_promote then skips them, and only promoting by hand
+ * clears it through the API, so the mark goes with the local stack's secret
+ * key: a marked seed contributor fails standing.db.test.ts's promotion.
+ */
+async function putBack(id: string) {
+  allowed(await admin.rpc('set_trust', { target: id, level: 'contributor' }));
+  const service = createClient(inject('supabaseUrl'), inject('supabaseSecretKey'), {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  allowed(await service.from('profiles').update({ demoted_at: null }).eq('id', id));
+}
+
 async function rendition(id: string) {
   const { data } = await admin.from('renditions').select('*').eq('id', id).single();
   return data;
@@ -225,9 +239,9 @@ afterAll(async () => {
   await contributor.from('profiles').update({ display_name: originalName }).eq('id', contributorId);
   // Publishing their work can promote a contributor (maybe_promote), and the
   // set_trust row moves them on purpose. Either way, put them back.
-  if ((await trustOf(contributorId)) !== 'contributor') {
-    await admin.rpc('set_trust', { target: contributorId, level: 'contributor' });
-  }
+  // Always, not only when trust moved: a putBack that failed in a finally
+  // after its demotion leaves a contributor still carrying the mark.
+  await putBack(contributorId);
 
   const left = await admin.from('renditions').select('id').like('name', `${TAG}%`);
   expect(left.data, 'fixture renditions left behind').toEqual([]);
@@ -306,7 +320,9 @@ describe('set_trust', () => {
       allowed(await admin.rpc('set_trust', { target: contributorId, level: 'trusted' }));
       expect(await trustOf(contributorId)).toBe('trusted');
     } finally {
-      await admin.rpc('set_trust', { target: contributorId, level: 'contributor' });
+      // Not thrown from here, where it would replace the test's own failure;
+      // afterAll checks the contributor is back.
+      await putBack(contributorId).catch((e: unknown) => console.error('putBack failed', e));
     }
     expect(await trustOf(contributorId)).toBe('contributor');
   });
@@ -484,9 +500,7 @@ describe('publishing through UPDATE', () => {
     // That publish can be the contributor's 20th, and maybe_promote would make
     // them trusted — every row below would then test a trusted account while
     // saying "contributor". Put them back before anything else runs.
-    if ((await trustOf(contributorId)) !== 'contributor') {
-      allowed(await admin.rpc('set_trust', { target: contributorId, level: 'contributor' }));
-    }
+    if ((await trustOf(contributorId)) !== 'contributor') await putBack(contributorId);
     expect(await trustOf(contributorId)).toBe('contributor');
   });
 

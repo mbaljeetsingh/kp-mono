@@ -148,6 +148,8 @@ export interface AdminUser {
   trust: string;
   created_at: string;
   published: number;
+  /** When an admin last lowered their trust; the ladder skips them until raised. */
+  demoted_at: string | null;
 }
 
 /**

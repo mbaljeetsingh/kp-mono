@@ -143,7 +143,10 @@ draft belongs to whoever requested the scan, so if contributors could request
 scans, clicking Scan twenty times and having a reviewer accept the drafts would
 earn autonomy for judgment the contributor never exercised. That holds only
 because `scans.request` stays with trusted and up; after promotion the count
-drives nothing, so there it is simply their total. Grant scans to
+drives nothing, so there it is simply their total. An admin's demotion holds:
+`set_trust` marks a lowered account (`profiles.demoted_at`), the ladder skips
+it, and only promoting by hand, to trusted or above, clears the mark; unblocking
+keeps it, or the next publish would undo the block. Grant scans to
 `contributor` and this needs revisiting first — the middle ground is counting a
 scan draft toward promotion only when its row differs from `scan_verdict`, i.e.
 the contributor moved an edge or changed the shabad.
