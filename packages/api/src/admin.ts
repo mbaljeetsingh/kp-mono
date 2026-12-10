@@ -809,21 +809,30 @@ export interface Standing {
   published: number;
   /** Everything not yet published — what sits in the review queue. */
   pending: number;
+  /**
+   * An admin lowered them (profiles.demoted_at), so the ladder will not
+   * promote them however many publish; promoting by hand lifts it.
+   */
+  held: boolean;
 }
 
 export async function fetchStanding(client: KpClient, userId: string): Promise<Standing> {
   const [profile, stats] = await Promise.all([
-    // Their own row is readable; `trust` is only unwritable.
-    client.from('profiles').select('trust').eq('id', userId).single(),
+    // Their own row is readable; `trust` is only unwritable. The whole row,
+    // not 'trust, demoted_at': a deploy that lands before its migration reads
+    // no mark rather than failing the card on a column the database lacks.
+    client.from('profiles').select('*').eq('id', userId).single(),
     client.rpc('contribution_stats', { person: userId }),
   ]);
   if (profile.error) throw toError(profile.error);
   if (stats.error) throw toError(stats.error);
   const row = (stats.data as { published: number; pending: number }[] | null)?.[0];
+  const own = profile.data as { trust: string; demoted_at?: string | null };
   return {
-    trust: (profile.data as { trust: string }).trust,
+    trust: own.trust,
     published: Number(row?.published ?? 0),
     pending: Number(row?.pending ?? 0),
+    held: own.trust === 'contributor' && Boolean(own.demoted_at),
   };
 }
 

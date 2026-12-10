@@ -8,7 +8,8 @@
  *
  * Contributors see the climb, trusted see that they arrived. Reviewers and
  * admins see nothing — their level is granted, not counted, and a bar that is
- * full forever says nothing.
+ * full forever says nothing. Nor does a contributor an admin lowered see it:
+ * the ladder skips them, so a bar toward a promotion that will not come lies.
  */
 import { TRUSTED_AT, useStanding } from '@kp/api';
 import { Badge } from '@kp/ui/badge';
@@ -75,6 +76,25 @@ export function TrustLadder() {
   }
 
   if (data.trust !== 'contributor') return null;
+
+  if (data.held) {
+    return (
+      <Card size="sm" className="gap-2 py-3">
+        <CardContent className="space-y-1.5 px-3">
+          <div className="flex items-center justify-between">
+            <Badge variant="secondary">Contributor</Badge>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {data.published} published
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            An admin set your level, so your segments go through review
+            {data.pending ? ` · ${data.pending} in review` : ''}.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
 
   const published = Math.min(data.published, TRUSTED_AT);
   const left = TRUSTED_AT - published;

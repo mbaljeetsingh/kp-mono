@@ -117,6 +117,19 @@ export function UsersRoute() {
               </p>
             </div>
 
+            {/* Only a contributor is held back by the mark; on any other rung
+                the ladder has nothing to give them. Without it, a contributor
+                past 20 published who stays a contributor reads as a bug. */}
+            {person.trust === 'contributor' && person.demoted_at ? (
+              <Badge
+                variant="outline"
+                className="shrink-0 text-muted-foreground"
+                title={`Demoted ${timeAgo(person.demoted_at)}. The ladder will not promote them at 20 published; promoting them by hand lifts this.`}
+              >
+                won’t auto-promote
+              </Badge>
+            ) : null}
+
             <Badge variant="secondary" className="shrink-0">
               {GRANTS[person.trust] ?? person.trust}
             </Badge>
