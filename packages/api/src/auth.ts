@@ -113,14 +113,21 @@ export function signOut(client: KpClient) {
  * confirmations off (the local default) signup returns a session and the auth
  * listener signs them straight in; with them on, `session` is null, and saying
  * so is the difference between "check your email" and an app that looks broken.
+ *
+ * `exists`: the email already has a confirmed account. With confirmations on,
+ * Supabase answers that signup like a fresh one, with no error and no session,
+ * but sends nothing; the only sign is a user with no identities. Taken as a new
+ * signup, it told someone who had forgotten their account to wait for an email
+ * that never comes, on a page with no way back to signing in.
  */
 export async function signUp(
   client: KpClient,
   email: string,
   password: string
-): Promise<{ error?: string; confirm?: boolean }> {
+): Promise<{ error?: string; confirm?: boolean; exists?: boolean }> {
   const { data, error } = await client.auth.signUp({ email, password });
   if (error) return { error: error.message };
+  if (!data.session && data.user?.identities?.length === 0) return { exists: true };
   return { confirm: !data.session };
 }
 

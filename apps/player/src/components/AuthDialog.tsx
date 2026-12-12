@@ -46,6 +46,11 @@ function AuthForm({ onSignedIn }: { onSignedIn: () => void }) {
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  // Where the confirmation went, once signup needs one. The form gives way to a
+  // "check your email" page rather than a line under it: left editable, with
+  // "Create account" still lit, it read as a form that had not gone through,
+  // and the obvious next move — pressing it again — only sends another email.
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -66,12 +71,51 @@ function AuthForm({ onSignedIn }: { onSignedIn: () => void }) {
       } else {
         const result = await signUp(supabase, email.trim(), password);
         if (result.error) setMessage(result.error);
-        else if (result.confirm) setMessage('Check your email to confirm the account.');
-        else onSignedIn();
+        else if (result.exists) {
+          setMode('signin');
+          setMessage('That email already has an account. Sign in instead.');
+        } else if (result.confirm) {
+          setSentTo(email.trim());
+          setPassword('');
+        } else onSignedIn();
       }
     } finally {
       setBusy(false);
     }
+  }
+
+  if (sentTo) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>Check your email</DialogTitle>
+          {/* Announced, as the one-line message it replaces was: the form,
+              and the focused button with it, has just gone. */}
+          <DialogDescription role="alert">
+            We sent a confirmation link to <span className="text-foreground">{sentTo}</span>. Open
+            it to finish creating your account, then sign in here.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-4">
+          {/* Focus moves here because the submit button that held it is gone;
+              left alone it falls to the dialog, and a keyboard user starts over. */}
+          <Button onClick={onSignedIn} autoFocus>
+            Done
+          </Button>
+          <button
+            type="button"
+            className="text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => {
+              setSentTo(null);
+              setMode('signup');
+            }}
+          >
+            Wrong address? Use a different email.
+          </button>
+        </div>
+      </>
+    );
   }
 
   return (
