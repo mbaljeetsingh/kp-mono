@@ -27,6 +27,11 @@ import {
   setTaggedDone,
   createRendition,
   updateRendition,
+  proposeRendition,
+  withdrawProposal,
+  useTrackProposals,
+  type Proposal,
+  type ProposalKind,
   usePuratanLeft,
   useRecording,
   useRenditions,
@@ -40,6 +45,10 @@ import {
 import {
   clock,
   coverageOpen,
+  edgeHeard,
+  FIX_EDGE_SECONDS,
+  isRealFix,
+  type ProposalSide,
   coveredBy,
   gapAt,
   markingWindow,
@@ -145,6 +154,61 @@ function recut(r: Rendition, edges: { start: number; end: number }): Draft {
 }
 
 /**
+ * A row as its proposer sees it: with their own open fix or change laid over
+ * it, so the next edit builds on what they sent rather than starting again
+ * from the live row. Everyone else sees the live row.
+ */
+function withOwnProposal(r: Rendition, p: Proposal | undefined): Rendition {
+  if (!p || p.start_sec == null || p.end_sec == null) return r;
+  return {
+    ...r,
+    start_sec: p.start_sec,
+    end_sec: p.end_sec,
+    shabad_id: p.shabad_id ?? null,
+    main_verse_id: p.main_verse_id ?? null,
+    name: p.name ?? r.name,
+    name_gurmukhi: p.name_gurmukhi ?? null,
+    raag: p.raag ?? null,
+    taal: p.taal ?? null,
+  };
+}
+
+/** A row or a draft as isRealFix compares them. */
+function sideOf(x: {
+  start_sec: number | string;
+  end_sec: number | string;
+  shabad_id?: number | null;
+  main_verse_id?: number | null;
+  name: string;
+  raag?: string | null;
+  taal?: string | null;
+}): ProposalSide {
+  return {
+    start: Number(x.start_sec),
+    end: Number(x.end_sec),
+    shabadId: x.shabad_id ?? null,
+    mainVerseId: x.main_verse_id ?? null,
+    name: x.name,
+    raag: x.raag ?? null,
+    taal: x.taal ?? null,
+  };
+}
+
+/** Someone else's judgment waiting on a draft, as the strip says it. */
+const FLAGGED: Partial<Record<ProposalKind, string>> = {
+  scan_ok: 'said it looks right',
+  scan_wrong: 'flagged it as not a shabad',
+};
+
+/** What the strip says about a proposal of yours that is waiting. */
+const SENT: Record<ProposalKind, string> = {
+  scan_fix: 'Your fix is in review',
+  scan_ok: 'Sent as looks right',
+  scan_wrong: 'Sent as not a shabad',
+  change: 'Your change is in review',
+};
+
+/**
  * One workbench per recording.
  *
  * Keyed on the id because the router reuses this component when one tag page
@@ -165,6 +229,23 @@ function Workbench({ id }: { id: string }) {
 
   const recording = useRecording(supabase, id);
   const renditions = useRenditions(supabase, id);
+  const proposals = useTrackProposals(supabase, id, userId);
+  const myProposals = proposals.data?.mine;
+  const claimed = proposals.data?.claimed;
+  const flagged = proposals.data?.flagged;
+  /**
+   * A scan draft with someone else's fix waiting: nobody acts on it here, a
+   * reviewer included — publishing it would stale the fix unseen, deleting it
+   * would take the fix with it. Not yet known (or the check failed) counts as
+   * held: the page must not offer either before it knows.
+   */
+  const isHeldByOther = useCallback(
+    (r: Rendition) =>
+      r.source === 'scan' &&
+      r.status !== 'published' &&
+      (claimed ? claimed.get(r.id)?.mine === false : true),
+    [claimed]
+  );
   const scan = useScanRequest(supabase, id);
   const queryClient = useQueryClient();
 
@@ -237,9 +318,27 @@ function Workbench({ id }: { id: string }) {
     () =>
       (renditions.data ?? [])
         .filter((r) => r.id !== doomed?.id)
+        // Not for a reviewer, who edits directly: a proposal of theirs from
+        // before a promotion would show as live and be written by the next save.
+        .map((r) => (can['renditions.review'] ? r : withOwnProposal(r, myProposals?.get(r.id))))
         .sort((a, b) => Number(a.start_sec) - Number(b.start_sec)),
-    [renditions.data, doomed]
+    [renditions.data, doomed, myProposals, can]
   );
+  /** The rows as the database has them: what a proposal says it saw. */
+  const liveById = useMemo(
+    () => new Map((renditions.data ?? []).map((r) => [r.id, r])),
+    [renditions.data]
+  );
+
+  /*
+   * The whole seconds the playhead passed while playing, for "did you hear
+   * the edge you moved?" before a fix goes to review. Written in an effect,
+   * read only by handlers.
+   */
+  const heardSeconds = useRef(new Set<number>());
+  useEffect(() => {
+    if (player.playing) heardSeconds.current.add(Math.floor(position));
+  }, [player.playing, position]);
   const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
 
   /*
@@ -386,11 +485,30 @@ function Workbench({ id }: { id: string }) {
    * filters out comes back with no error, so offering it to everyone would
    * mean edges that spring back while the row sits unchanged.
    */
-  const canEdit = useCallback(
+  const canWrite = useCallback(
     (r: Rendition) =>
       can['renditions.propose'] &&
       (can['renditions.review'] || (r.created_by === userId && r.status !== 'published')),
     [can, userId]
+  );
+
+  /**
+   * Whether this account may change the row at all: directly (canWrite), or
+   * by sending a proposal — a scan draft, or a published rendition, that is
+   * not held by someone else's fix. Every control that moves an edge or
+   * picks a shabad asks this; the writes ask canWrite to choose which way.
+   */
+  const canEdit = useCallback(
+    (r: Rendition) =>
+      // Nobody edits under someone else's waiting fix, a reviewer included:
+      // their change would stale it unseen. They decide it in Review first.
+      !isHeldByOther(r) &&
+      (canWrite(r) ||
+        (can['renditions.propose'] &&
+          // A scan somebody asked for is theirs to finish; suggestions are
+          // for the nightly drafts nobody owns (propose_rendition says so too).
+          (r.status === 'published' || (r.source === 'scan' && r.created_by == null)))),
+    [can, canWrite, isHeldByOther]
   );
 
   /** Change a segment's shabad: the picker opens under the player for it. */
@@ -505,6 +623,9 @@ function Workbench({ id }: { id: string }) {
         if (
           !r ||
           r.status === 'published' ||
+          // A fix waiting on it: deleting it here would take the fix with it,
+          // unseen, and record the shabad as rejected. Decided in Review.
+          isHeldByOther(r) ||
           !canDeleteRendition(
             r,
             { propose: can['renditions.propose'], delete: can['renditions.delete'] },
@@ -518,6 +639,20 @@ function Workbench({ id }: { id: string }) {
       })
     : [];
   const replacing = replace ? coveredDrafts : [];
+  /**
+   * Scan drafts under the cut that this account cannot delete but can send a
+   * fix for: a contributor's cut naming one's shabad becomes that fix, under
+   * the 3 s rule, rather than a second hand tag with a hand tag's credit.
+   */
+  const fixable: Rendition[] = namedCut
+    ? coveredBy(segments, namedCut).flatMap((s) => {
+        const r = byId.get(s.id);
+        return r && r.source === 'scan' && r.status !== 'published' && !canWrite(r) && canEdit(r)
+          ? [r]
+          : [];
+      })
+    : [];
+
   /** Overlapped and staying: said in the picker, as it always was. Kept drafts stay overlapped. */
   const clipped = namedCut
     ? overlapping(segments, namedCut).filter((s) => !replacing.some((c) => c.id === s.id))
@@ -875,7 +1010,11 @@ function Workbench({ id }: { id: string }) {
   /* ── What is done and what is left ────────────────────────────────────── */
 
   const untagged = duration ? untaggedSeconds(segments, duration) : null;
-  const unpublished = rows.filter((r) => r.status !== 'published').length;
+  // A reviewer's count is every draft; anyone else's is their own, now that
+  // scan drafts they did not make are on their page too.
+  const unpublished = rows.filter(
+    (r) => r.status !== 'published' && (can['renditions.review'] || r.created_by === userId)
+  ).length;
 
   /** Segments and the gaps between them on one axis, so the list reads as the recording does. */
   const listRows = useMemo(() => {
@@ -952,10 +1091,99 @@ function Workbench({ id }: { id: string }) {
     if (ok && next) goTo(next);
   }
 
+  /**
+   * Whether every edge this draft moves, against the live row, was played
+   * near. Only moved edges are asked about: a shabad picked for a row whose
+   * edges stay is not a listening question.
+   */
+  function heardFor(r: Rendition, draft: Draft) {
+    const live = liveById.get(r.id) ?? r;
+    const heard = heardSeconds.current;
+    // An edge carried over from your own earlier proposal keeps its answer:
+    // a raag added the next day does not unhear the edges sent then.
+    const before = myProposals?.get(r.id);
+    const ok = (at: number, liveAt: number, sentAt: number | null | undefined) =>
+      cents(at) === cents(liveAt) ||
+      edgeHeard(heard, at) ||
+      (before?.heard === true && sentAt != null && cents(at) === cents(Number(sentAt)));
+    return (
+      ok(draft.start_sec, Number(live.start_sec), before?.start_sec) &&
+      ok(draft.end_sec, Number(live.end_sec), before?.end_sec)
+    );
+  }
+
+  /**
+   * Whether this change, sent as a proposal, is applied at once: trusted
+   * publishes its own real fix of a nightly draft (propose_rendition), so the
+   * button and the prompts say publish rather than review.
+   */
+  function publishesNow(r: Rendition, draft: Draft) {
+    const live = liveById.get(r.id) ?? r;
+    return (
+      !canWrite(r) &&
+      can['renditions.publish'] &&
+      live.source === 'scan' &&
+      live.status !== 'published' &&
+      live.created_by == null &&
+      isRealFix(sideOf(live), sideOf(draft))
+    );
+  }
+
+  /**
+   * A row's change, the way this account may make it: written directly, or
+   * sent for review as a proposal against the row as it was loaded — so a
+   * row changed since is refused rather than overwritten.
+   */
+  async function saveRow(r: Rendition, draft: Draft) {
+    if (canWrite(r)) return updateRendition(supabase, r.id, draft);
+    const live = liveById.get(r.id) ?? r;
+    return proposeRendition(supabase, {
+      live,
+      kind: live.status === 'published' ? 'change' : 'scan_fix',
+      next: {
+        start_sec: draft.start_sec,
+        end_sec: draft.end_sec,
+        shabad_id: draft.shabad_id ?? null,
+        main_verse_id: draft.main_verse_id ?? null,
+        name: draft.name,
+        name_gurmukhi: draft.name_gurmukhi ?? null,
+        raag: draft.raag ?? null,
+        taal: draft.taal ?? null,
+      },
+      heard: heardFor(r, draft),
+    });
+  }
+
+  /** Looks right, or not a shabad here: a scan draft sent for review as it stands. */
+  async function judge(r: Rendition, kind: 'scan_ok' | 'scan_wrong') {
+    const live = liveById.get(r.id) ?? r;
+    const next = nextWaiting(r);
+    const ok = await act(() => proposeRendition(supabase, { live, kind }));
+    if (ok && next) goTo(next);
+  }
+
+  async function withdraw(p: Proposal) {
+    await act(() => withdrawProposal(supabase, p.id));
+  }
+
   async function saveEdges() {
     if (!moved || !focus || focus.id !== moved.id) return;
     const edges = moved;
-    if (await act(() => updateRendition(supabase, focus.id, recut(focus, edges)))) setMoved(null);
+    const draft = recut(focus, edges);
+    // Asked, not enforced: the reviewer listens either way, and this only
+    // catches a fix sent without hearing it. The answer travels with it.
+    if (
+      !canWrite(focus) &&
+      !heardFor(focus, draft) &&
+      !confirm(
+        publishesNow(focus, draft)
+          ? "You haven't played the audio around the edge you moved. Publish it anyway?"
+          : "You haven't played the audio around the edge you moved. Send it for review anyway?"
+      )
+    ) {
+      return;
+    }
+    if (await act(() => saveRow(focus, draft))) setMoved(null);
   }
 
   /**
@@ -974,10 +1202,29 @@ function Workbench({ id }: { id: string }) {
     const going = replacing
       .map((c) => byId.get(c.id))
       .filter((r): r is Rendition => r !== undefined);
+    const fits = (r: Rendition) =>
+      r.source === 'scan' &&
+      r.status !== 'published' &&
+      r.shabad_id === link?.shabadId &&
+      canEdit(r);
+    // Whoever cannot delete a scan draft has none in `going`: the one of the
+    // shabad they picked still takes their cut, as a fix sent for review.
     const right = link
-      ? going.find((r) => r.source === 'scan' && r.shabad_id === link.shabadId && canEdit(r))
+      ? (going.find(fits) ?? fixable.find((r) => r.shabad_id === link.shabadId))
       : undefined;
-    const rest = going.filter((r) => r.id !== right?.id);
+    // Only what this account may delete: a contributor's cut over a scan
+    // draft of another shabad leaves the draft for a reviewer to weigh
+    // against it, rather than failing on a delete RLS refuses.
+    const rest = going.filter(
+      (r) =>
+        r.id !== right?.id &&
+        !isHeldByOther(r) &&
+        canDeleteRendition(
+          r,
+          { propose: can['renditions.propose'], delete: can['renditions.delete'] },
+          userId
+        )
+    );
     // The one kind of delete the page can take back, as `removeRow` has it.
     const undoable =
       rest.length === 1 &&
@@ -988,13 +1235,17 @@ function Workbench({ id }: { id: string }) {
         : null;
     const ok = await act(async () => {
       if (right && link) {
-        made.row = await updateRendition(supabase, right.id, {
+        // The scan draft takes the cut's edges: directly, or for anyone who
+        // cannot write it, as a fix sent for review — the same 3 s rule as a
+        // nudge, not a new hand tag's full credit.
+        await saveRow(right, {
           ...recut(right, { start, end }),
           name: link.titles.name,
           name_gurmukhi: link.titles.gurmukhi,
           shabad_id: link.shabadId,
           main_verse_id: link.verseId,
         });
+        made.row = right;
       } else {
         made.row = await createRendition(
           supabase,
@@ -1029,7 +1280,7 @@ function Workbench({ id }: { id: string }) {
   /** A segment's shabad changed, or chosen for the first time: the link and both titles from its line. */
   async function relink(r: Rendition, link: ShabadLink) {
     const ok = await act(() =>
-      updateRendition(supabase, r.id, {
+      saveRow(r, {
         ...recut(r, { start: Number(r.start_sec), end: Number(r.end_sec) }),
         name: link.titles.name,
         name_gurmukhi: link.titles.gurmukhi,
@@ -1042,7 +1293,7 @@ function Workbench({ id }: { id: string }) {
 
   function saveMore(r: Rendition, more: { raag: string; taal: string }) {
     void act(() =>
-      updateRendition(supabase, r.id, {
+      saveRow(r, {
         ...recut(r, { start: Number(r.start_sec), end: Number(r.end_sec) }),
         raag: more.raag.trim() || null,
         taal: more.taal.trim() || null,
@@ -1142,9 +1393,17 @@ function Workbench({ id }: { id: string }) {
    * being scanned: a rescan adds drafts for shabads it newly finds, and they
    * would join a batch the reviewer had already checked.
    */
+  // Nor a draft somebody sent for review: their fix is in Review, and
+  // publishing the scanner's version over it would publish it unseen.
   const suggestions = rows.filter(
     (r) =>
-      r.source === 'scan' && r.status === 'shabad_linked' && canPublishRendition(r, perms, userId)
+      r.source === 'scan' &&
+      r.status === 'shabad_linked' &&
+      claimed !== undefined &&
+      !claimed.has(r.id) &&
+      // Nor one somebody flagged: accepting all would discard the flag unseen.
+      !flagged?.has(r.id) &&
+      canPublishRendition(r, perms, userId)
   );
   const scanKind =
     scan.data && !scan.data.done_at ? scanStatus(scan.data, scan.dataUpdatedAt).kind : null;
@@ -1157,7 +1416,7 @@ function Workbench({ id }: { id: string }) {
     setAccepting(true);
     setAcceptError(null);
     try {
-      await acceptScanDrafts(supabase, ids);
+      await acceptScanDrafts(supabase, id, ids);
     } catch (e) {
       setAcceptError(e instanceof Error ? e.message : 'Failed');
     } finally {
@@ -1202,8 +1461,26 @@ function Workbench({ id }: { id: string }) {
     ];
     const editable = canEdit(r);
     const published = r.status === 'published';
+    /*
+     * A proposal in play: yours waiting (Withdraw), someone else's holding a
+     * scan draft, or a scan draft you may judge as it stands. Only for an
+     * account that cannot simply write the row.
+     */
+    const sent = canWrite(r) ? undefined : myProposals?.get(r.id);
+    const heldByOther = isHeldByOther(r);
+    const judging =
+      !canWrite(r) &&
+      !sent &&
+      !heldByOther &&
+      r.source === 'scan' &&
+      r.created_by == null &&
+      !published &&
+      can['renditions.propose'];
     const hintFinding =
-      r.shabad_id == null && editable
+      // canWrite, not editable: the hint saves straight to the row, which a
+      // contributor proposing on a published one cannot; Pick a shabad sends
+      // theirs for review.
+      r.shabad_id == null && canWrite(r)
         ? findings.find((f) => {
             const mid = (f.start + f.end) / 2;
             return mid >= focusSeg.start && mid <= focusSeg.end;
@@ -1217,38 +1494,64 @@ function Workbench({ id }: { id: string }) {
       tone: published ? 'published' : r.source === 'scan' ? 'scan' : 'draft',
       dirty: moved?.id === r.id,
       editable,
+      saveLabel: canWrite(r)
+        ? 'Save'
+        : moved?.id === r.id && publishesNow(r, recut(r, moved))
+          ? 'Save and publish'
+          : 'Send for review',
       /*
        * What is missing first, for anyone who may fix it: a contributor's own
        * draft named by ear needs its shabad whether or not they can publish
        * it, and publishRefusal says "permission" before it says "shabad".
        */
-      primary:
-        editable && missing === 'needs-shabad'
-          ? hintFinding
-            ? null
-            : { label: 'Pick a shabad', onClick: () => renameRow(r) }
-          : editable && missing === 'needs-line'
-            ? {
-                label: 'Pick its line',
-                // Unfolded too: folded, it scrolled to a header with no lines.
-                onClick: () => {
-                  setLyricsOpen(true);
-                  focusPanel();
-                },
-              }
-            : refusal === null
-              ? { label: 'Publish', onClick: () => void publish(r) }
-              : published
-                ? { note: '✓ Published', tone: 'done' }
-                : { note: 'Waiting for review' },
-      secondary:
-        published && can['renditions.review']
+      primary: sent
+        ? { note: SENT[sent.kind] }
+        : heldByOther
           ? {
-              label: 'Unpublish',
-              onClick: () => void act(() => setRenditionStatus(supabase, r.id, 'draft')),
+              note: !claimed
+                ? proposals.isError
+                  ? "Couldn't check for a fix waiting on this. Reload to try again."
+                  : 'Checking for a fix waiting on this…'
+                : can['renditions.review']
+                  ? 'A fix is waiting in Review › Proposals'
+                  : 'Someone sent this for review',
             }
-          : null,
+          : judging && missing === null
+            ? { label: 'Looks right', onClick: () => void judge(r, 'scan_ok') }
+            : editable && missing === 'needs-shabad'
+              ? hintFinding
+                ? null
+                : { label: 'Pick a shabad', onClick: () => renameRow(r) }
+              : editable && missing === 'needs-line'
+                ? {
+                    label: 'Pick its line',
+                    // Unfolded too: folded, it scrolled to a header with no lines.
+                    onClick: () => {
+                      setLyricsOpen(true);
+                      focusPanel();
+                    },
+                  }
+                : refusal === null
+                  ? { label: 'Publish', onClick: () => void publish(r) }
+                  : published
+                    ? { note: '✓ Published', tone: 'done' }
+                    : { note: 'Waiting for review' },
+      secondary: sent
+        ? { label: 'Withdraw', onClick: () => void withdraw(sent) }
+        : judging
+          ? { label: 'Not a shabad', onClick: () => void judge(r, 'scan_wrong') }
+          : heldByOther
+            ? null
+            : published && can['renditions.review']
+              ? {
+                  label: 'Unpublish',
+                  onClick: () => void act(() => setRenditionStatus(supabase, r.id, 'draft')),
+                }
+              : null,
       overlaps: clash.length ? clash.join(', ') : null,
+      waiting: flagged?.get(r.id)?.length
+        ? `Someone ${[...new Set(flagged.get(r.id))].map((k) => FLAGGED[k]).join(', and someone ')} — in Review › Proposals.`
+        : null,
       hint: hintFinding
         ? { name: hintFinding.name, onUse: () => applyScanHint(r, hintFinding) }
         : null,
@@ -1261,13 +1564,15 @@ function Workbench({ id }: { id: string }) {
         can['renditions.propose'] &&
         (position < focusSeg.start || position >= focusSeg.end) &&
         (chosen !== r.id || position > focusSeg.end + STRIP_HOLD_SECONDS),
-      onDelete: canDeleteRendition(
-        r,
-        { propose: can['renditions.propose'], delete: can['renditions.delete'] },
-        userId
-      )
-        ? () => removeRow(r)
-        : null,
+      onDelete:
+        !heldByOther &&
+        canDeleteRendition(
+          r,
+          { propose: can['renditions.propose'], delete: can['renditions.delete'] },
+          userId
+        )
+          ? () => removeRow(r)
+          : null,
       alsoHere: alsoHere.map((s) => ({ id: s.id, name: s.name })),
       repeats,
       repeatsFailed: repeatsElsewhere.isError && r.shabad_id != null,
@@ -1567,9 +1872,20 @@ function Workbench({ id }: { id: string }) {
                 // another — but a `[` pressed a beat early inside the last
                 // shabad is the usual way one happens by accident.
                 warning={
-                  clipped.length
-                    ? `Overlaps ${clipped.map((c) => c.name).join(', ')} — fine if you meant it.`
-                    : null
+                  [
+                    clipped.length
+                      ? `Overlaps ${clipped.map((c) => c.name).join(', ')} — fine if you meant it.`
+                      : null,
+                    fixable.length
+                      ? `Pick the shabad of ${fixable.map((r) => r.name).join(', ')} and your edges go to it, ${
+                          can['renditions.publish']
+                            ? `published as your fix if an edge moves ${FIX_EDGE_SECONDS} s or more, otherwise sent for review`
+                            : 'as a fix for review'
+                        }.`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' ') || null
                 }
                 seedName={seedName}
                 busy={busy}
@@ -1583,6 +1899,23 @@ function Workbench({ id }: { id: string }) {
               <ShabadPicker
                 key={renamingRow.id}
                 title={`Which shabad is “${renamingRow.name}”?`}
+                // Another shabad is a real fix: for trusted on a nightly draft
+                // that publishes at once (propose_rendition), which the pick
+                // alone would not tell them.
+                warning={
+                  canWrite(renamingRow)
+                    ? null
+                    : publishesNow(renamingRow, {
+                          ...recut(renamingRow, {
+                            start: Number(renamingRow.start_sec),
+                            end: Number(renamingRow.end_sec),
+                          }),
+                          // Any other shabad: the pick is what changes.
+                          shabad_id: -1,
+                        })
+                      ? 'Another shabad is published straight away, as your fix.'
+                      : 'Your choice goes to a reviewer before it is live.'
+                }
                 busy={busy}
                 onPick={(link) => void relink(renamingRow, link)}
                 onCancel={() => setRenaming(null)}
@@ -1602,6 +1935,7 @@ function Workbench({ id }: { id: string }) {
                 busy={busy}
                 onPickLine={(link) => void relink(focus, link)}
                 onSaveMore={(more) => saveMore(focus, more)}
+                saveLabel={canWrite(focus) ? 'Save' : 'Send for review'}
                 onChangeShabad={() => renameRow(focus)}
               />
             </div>

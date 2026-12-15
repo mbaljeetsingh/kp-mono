@@ -1,8 +1,9 @@
 /**
  * Where a contributor stands on the trust ladder, in the sidebar.
  *
- * The promotion was always automatic (maybe_promote, at TRUSTED_AT published)
- * and always silent: contribution_stats existed and nothing called it, so a
+ * The promotion was always automatic (maybe_promote, at TRUSTED_AT published,
+ * approved fixes counting beside them since rendition_proposals) and always
+ * silent: contribution_stats existed and nothing called it, so a
  * contributor had "publishing comes with the trust ladder" and no idea how far
  * up it they were.
  *
@@ -12,6 +13,7 @@
  * the ladder skips them, so a bar toward a promotion that will not come lies.
  */
 import { TRUSTED_AT, useStanding } from '@kp/api';
+import { FIX_EDGE_SECONDS } from '@kp/core';
 import { Badge } from '@kp/ui/badge';
 import { Card, CardContent } from '@kp/ui/card';
 import {
@@ -64,6 +66,7 @@ export function TrustLadder() {
             </Badge>
             <span className="text-xs text-muted-foreground tabular-nums">
               {data.published} published
+              {data.fixes ? ` · ${data.fixes} ${data.fixes === 1 ? 'fix' : 'fixes'}` : ''}
             </span>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -85,6 +88,7 @@ export function TrustLadder() {
             <Badge variant="secondary">Contributor</Badge>
             <span className="text-xs text-muted-foreground tabular-nums">
               {data.published} published
+              {data.fixes ? ` · ${data.fixes} ${data.fixes === 1 ? 'fix' : 'fixes'}` : ''}
             </span>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -96,9 +100,10 @@ export function TrustLadder() {
     );
   }
 
-  const published = Math.min(data.published, TRUSTED_AT);
-  const left = TRUSTED_AT - published;
-  const value = (published / TRUSTED_AT) * 100;
+  // Approved fixes count beside published tags: the trigger promotes on the sum.
+  const counted = Math.min(data.published + data.fixes, TRUSTED_AT);
+  const left = TRUSTED_AT - counted;
+  const value = (counted / TRUSTED_AT) * 100;
 
   return (
     <Popover>
@@ -115,13 +120,13 @@ export function TrustLadder() {
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium">Trust ladder</span>
               <span className="flex items-center text-muted-foreground tabular-nums">
-                {published}/{TRUSTED_AT}
+                {counted}/{TRUSTED_AT}
                 <ChevronRight className="size-3.5" />
               </span>
             </div>
             <Progress value={value} aria-label="Published toward trusted" />
             <p className="text-[11px] text-muted-foreground">
-              {left} more published to skip review
+              {left} more to skip review
               {data.pending ? ` · ${data.pending} in review` : ''}
             </p>
           </CardContent>
@@ -131,18 +136,27 @@ export function TrustLadder() {
         <PopoverHeader>
           <PopoverTitle className="font-display text-base">Trust ladder</PopoverTitle>
           <PopoverDescription>
-            At {TRUSTED_AT} published segments your own work publishes without review.
+            At {TRUSTED_AT} published segments and approved fixes, your own work publishes without
+            review.
           </PopoverDescription>
         </PopoverHeader>
         <Progress value={value} aria-label="Published toward trusted" />
-        <dl className="grid grid-cols-3 gap-2 text-center">
-          <Stat label="Published" value={published} />
+        <dl className="grid grid-cols-4 gap-2 text-center">
+          <Stat label="Published" value={data.published} />
+          <Stat label="Fixes" value={data.fixes} />
           <Stat label="In review" value={data.pending} />
           <Stat label="To go" value={left} />
         </dl>
         <Separator />
         <ul className="space-y-1.5 text-xs text-muted-foreground">
-          <li>Nothing to apply for: it happens on the publish that makes {TRUSTED_AT}.</li>
+          <li>
+            Nothing to apply for: it happens on the publish, or the approved fix, that makes{' '}
+            {TRUSTED_AT}.
+          </li>
+          <li>
+            A fix to a scan suggestion or a published shabad counts once a reviewer approves it, if
+            it moved an edge {FIX_EDGE_SECONDS} s or more or changed the shabad.
+          </li>
           <li>Reviewing other people&rsquo;s work is granted by an admin, not earned by count.</li>
         </ul>
       </PopoverContent>

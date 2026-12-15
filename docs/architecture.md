@@ -136,20 +136,64 @@ rewrites them to run on the UI thread, and without it `useAnimatedStyle` fails a
 runtime rather than at build time. In v4 the plugin lives in
 `react-native-worklets`, and it must go last.
 
-**The trust ladder counts every published rendition, scan drafts included.**
-`maybe_promote` makes a contributor `trusted` at 20 published, and the admin
-sidebar shows them the climb (`useStanding`, over `contribution_stats`). A scan
-draft belongs to whoever requested the scan, so if contributors could request
-scans, clicking Scan twenty times and having a reviewer accept the drafts would
-earn autonomy for judgment the contributor never exercised. That holds only
-because `scans.request` stays with trusted and up; after promotion the count
-drives nothing, so there it is simply their total. An admin's demotion holds:
-`set_trust` marks a lowered account (`profiles.demoted_at`), the ladder skips
-it, and only promoting by hand, to trusted or above, clears the mark; unblocking
-keeps it, or the next publish would undo the block. Grant scans to
-`contributor` and this needs revisiting first — the middle ground is counting a
-scan draft toward promotion only when its row differs from `scan_verdict`, i.e.
-the contributor moved an edge or changed the shabad.
+**The trust ladder counts published renditions and approved fixes.**
+`maybe_promote` makes a contributor `trusted` at 20, counting their published
+renditions plus the fixes a reviewer approved for credit (`private.ladder_count`,
+which the trigger and approvals share; `contribution_stats` and `admin_users`
+count the same two parts apart, to show them, so a change to one belongs in all
+three); the admin sidebar
+shows the climb (`useStanding`). A scan draft belongs to whoever requested the
+scan, so if contributors could request scans, clicking Scan twenty times and
+having a reviewer accept the drafts would earn autonomy for judgment the
+contributor never exercised. That holds only because `scans.request` stays
+with trusted and up. An admin's demotion holds: `set_trust` marks a lowered
+account (`profiles.demoted_at`), the ladder skips it, and only promoting by
+hand, to trusted or above, clears the mark; unblocking keeps it, or the next
+publish would undo the block.
+
+**Contributors fix the scan's drafts through proposals, never by editing
+them.** Most tagging became checking the scanner: its drafts carry the shabad
+and the line, and the person's work is the edges. Any account that tags can
+read scan drafts and send a proposal on a nightly one (a scan somebody asked
+for drafts into their hands, theirs to finish) (`rendition_proposals`, through
+`propose_rendition`): a fix (new edges, shabad or line), "looks right", or
+"not a shabad here", and for a published rendition a suggested change. The
+renditions policies are untouched: an UPDATE right on a nightly draft would
+also let a contributor set `created_by` to themselves and collect the scanner's
+work. The live row stays what listeners hear until a reviewer approves in
+Review's Proposals tab (`decide_proposal`), which applies it and, for a scan
+draft, publishes it. A proposal records the row as its proposer saw it; if the
+row changes first (a reviewer re-cuts it, another proposal lands) it goes stale
+rather than overwriting. One fix holds a scan draft at a time; "looks right"
+and "not a shabad" hold nothing, so a click a draft cannot take the shelf from
+everyone else, and twenty waiting is each person's limit. A second proposal
+from the same person replaces their first. While a fix waits, nobody
+acts on the draft around it, reviewers included: Review and the tag page offer
+"Fix waiting" in place of Publish, Reject and the edges, because publishing the
+scanner's version would stale the fix unseen and rejecting it would delete it.
+Everyone who tags sees every suggestion waiting, read-only and without who sent
+it (`open_proposals`), so nobody fixes again what is already in review; the
+table's own policy still shows each person only theirs. A reviewer who wants
+it slightly different approves, then edits. Until the
+page knows whether a fix waits, it offers neither. An approval writes only
+what the proposal changed, and goes stale rather than overwrite a field
+someone else changed since. Trusted
+publishes a nightly draft it fixed straight away, as it publishes its own work,
+but only a real fix (below); its "looks right", a nudge or a raag still goes
+past a reviewer, because publishing the scanner's output essentially unchanged
+is the auto-publish this project has not switched on. The scan only ever adds
+drafts (`write_drafts`), so a rescan cannot take a waiting fix with it.
+
+Credit is decided once, at approval, from what the proposer sent: an edge moved
+`FIX_EDGE_SECONDS` (3 s, `private.is_real_fix`) or more, or another shabad, on a
+rendition they did not create, once per person per rendition. Under 3 s sits
+inside the edge convention's own 1–2 s lead-in, where a reviewer cannot call
+the old edge wrong and nudging would be a way to climb; on local data no
+published scan draft had its larger edge moved between 1.5 and 3 s. "Looks
+right" and "not a shabad" never earn: agreeing with the machine is not the
+judgment the ladder promotes for. Whether the proposer played near each moved
+edge is asked, not enforced, and shown to the reviewer: the page can be lied
+to, and the reviewer's listening is the check.
 
 ## Testing
 

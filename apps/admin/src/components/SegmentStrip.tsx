@@ -52,12 +52,19 @@ export type StripMode =
       dirty: boolean;
       /** The edges can be moved by this account. */
       editable: boolean;
+      /** Save, or Send for review where the change goes to a reviewer as a proposal. */
+      saveLabel: string;
       /** The one button, or a sentence where there is nothing to press. */
       primary: { label: string; onClick: () => void } | { note: string; tone?: 'done' } | null;
-      /** A quiet second action: Unpublish for a reviewer. */
+      /**
+       * A quiet second action: Unpublish for a reviewer; for anyone sending
+       * proposals, Not a shabad on a scan draft, or Withdraw on one they sent.
+       */
       secondary: { label: string; onClick: () => void } | null;
       /** Neighbours the moved edges now run into, by name — said, not refused. */
       overlaps: string | null;
+      /** Someone else's "looks right" or "not a shabad" waiting in Review on it. */
+      waiting: string | null;
       /** The other segments under the playhead, one tap from the strip. */
       alsoHere: { id: string; name: string }[];
       /**
@@ -327,7 +334,7 @@ export function SegmentStrip({
                   Undo
                 </Button>
                 <Button size="sm" onClick={onSave} disabled={busy}>
-                  Save
+                  {mode.saveLabel}
                 </Button>
               </>
             ) : (
@@ -407,6 +414,9 @@ export function SegmentStrip({
       </div>
       {/* Under the row rather than beside the name, where an edit's
           consequences were truncated to nothing in the space the name left. */}
+      {mode.kind === 'segment' && mode.waiting ? (
+        <p className="px-2 text-xs text-muted-foreground">{mode.waiting}</p>
+      ) : null}
       {mode.kind === 'segment' && mode.dirty ? (
         <>
           {mode.overlaps ? (
