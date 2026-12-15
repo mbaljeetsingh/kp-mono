@@ -949,7 +949,7 @@ export async function requestScan(
   trackId: string,
   userId: string
 ): Promise<void> {
-  const { data, error } = await client
+  const { error } = await client
     .from('scan_requests')
     // requested_by from the session: the INSERT policy does not default it,
     // and the scanner makes it every draft's created_by. The Vue page set it;
@@ -964,7 +964,6 @@ export async function requestScan(
   if (error) throw toError(error);
   // An ignored duplicate comes back empty and is not a failure: the recording
   // is already in the queue, which is what the tagger wanted.
-  void data;
 }
 
 /**
