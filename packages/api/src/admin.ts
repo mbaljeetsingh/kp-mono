@@ -96,18 +96,18 @@ export type Rendition = z.infer<typeof renditionSchema>;
 export type Shelf = 'todo' | 'started' | 'suggested' | 'done' | 'all';
 
 /** How a shelf is ordered. */
-export type Sort = 'recent' | 'shortest' | 'least' | 'random' | 'drafts';
+export type Sort = 'recent' | 'newest' | 'shortest' | 'least' | 'random' | 'drafts';
 
 /**
  * Each shelf offers only the sorts it can answer, and its default must appear
  * in its own list or the ordering has no button showing it.
  */
 export const SHELF_SORTS: Record<Shelf, Sort[]> = {
-  todo: ['shortest', 'random'],
-  started: ['recent', 'least'],
+  todo: ['shortest', 'newest', 'random'],
+  started: ['recent', 'newest', 'least'],
   suggested: ['recent', 'drafts', 'shortest'],
-  done: ['recent'],
-  all: ['recent', 'shortest', 'random'],
+  done: ['recent', 'newest'],
+  all: ['recent', 'newest', 'shortest', 'random'],
 };
 
 export const SHELF_DEFAULT_SORT: Record<Shelf, Sort> = {
@@ -292,6 +292,15 @@ export async function listRecordings(
     query = query
       .order('scan_drafts', { ascending: false })
       .order('last_activity_at', { ascending: false, nullsFirst: false });
+  } else if (filters.sort === 'newest') {
+    // By when it was sung, not when it was tagged: the latest diwans are the
+    // ones listeners are looking for. A day holds several slots, so the slot
+    // and then the id finish the order — paging is by offset, and rows tied
+    // on the date alone could repeat or vanish across a page boundary.
+    query = query
+      .order('date', { ascending: false, nullsFirst: false })
+      .order('slot_start_sec', { ascending: false, nullsFirst: false })
+      .order('id', { ascending: true });
   } else if (filters.sort === 'random') {
     // Without this the same finished recordings sit at the top of the Todo
     // shelf forever and two taggers arriving on the same day get handed the
@@ -940,7 +949,7 @@ export async function requestScan(
   trackId: string,
   userId: string
 ): Promise<void> {
-  const { data, error } = await client
+  const { error } = await client
     .from('scan_requests')
     // requested_by from the session: the INSERT policy does not default it,
     // and the scanner makes it every draft's created_by. The Vue page set it;
@@ -955,7 +964,6 @@ export async function requestScan(
   if (error) throw toError(error);
   // An ignored duplicate comes back empty and is not a failure: the recording
   // is already in the queue, which is what the tagger wanted.
-  void data;
 }
 
 /**

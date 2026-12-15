@@ -49,6 +49,7 @@ const SHELVES: { id: Shelf; label: string; hint: string }[] = [
 
 const SORT_LABELS: Record<Sort, string> = {
   recent: 'Recent activity',
+  newest: 'Newest first',
   shortest: 'Shortest first',
   least: 'Least left',
   random: 'Mixed',
