@@ -75,9 +75,13 @@ jobs:
           address() { curl -s --max-time 20 https://www.cloudflare.com/cdn-cgi/trace | sed -n 's/^ip=//p' || true; }
           direct=$(address)
 
+          # A relayed answer counts. Without --until-direct=false the ping exits
+          # 1 unless the two machines reached each other directly, which depends
+          # on the runner's network that day: on 15 Dec one run failed here two
+          # minutes after another had crawled through the same exit node.
           reachable=
           for _ in $(seq 1 24); do
-            if tailscale ping -c 1 "$EXIT_NODE" >/dev/null 2>&1; then
+            if tailscale ping --until-direct=false -c 1 "$EXIT_NODE" >/dev/null 2>&1; then
               reachable=yes
               break
             fi
