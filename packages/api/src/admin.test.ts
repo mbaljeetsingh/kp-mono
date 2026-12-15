@@ -253,8 +253,14 @@ describe('scanStatus', () => {
 });
 
 describe('acceptScanDrafts', () => {
-  /** Records the one statement the call builds, and answers with `result`. */
-  function fakeClient(result: { data: { id: string }[] | null; error: unknown }) {
+  /**
+   * Records the one statement the call builds, and answers with `result`.
+   * The claim check first answers `held`.
+   */
+  function fakeClient(
+    result: { data: { id: string }[] | null; error: unknown },
+    held: { rendition_id: string }[] = []
+  ) {
     const calls: string[] = [];
     const builder = {
       update: (values: unknown) => {
@@ -272,6 +278,7 @@ describe('acceptScanDrafts', () => {
       select: () => Promise.resolve(result),
     };
     const client = {
+      rpc: () => Promise.resolve({ data: held, error: null }),
       from: (table: string) => {
         calls.push(`from ${table}`);
         return builder;
@@ -280,9 +287,17 @@ describe('acceptScanDrafts', () => {
     return { client: client as unknown as KpClient, calls };
   }
 
+  it("publishes none of a batch with a contributor's fix waiting in Review", async () => {
+    const { client, calls } = fakeClient({ data: [], error: null }, [{ rendition_id: 'b' }]);
+    await expect(acceptScanDrafts(client, 'track', ['a', 'b'])).rejects.toThrow(
+      '1 of these have a suggestion'
+    );
+    expect(calls).toEqual([]);
+  });
+
   it('publishes the batch in one statement, by id, counting rows already published as done', async () => {
     const { client, calls } = fakeClient({ data: [{ id: 'a' }, { id: 'b' }], error: null });
-    await acceptScanDrafts(client, ['a', 'b']);
+    await acceptScanDrafts(client, 'track', ['a', 'b']);
     expect(calls).toEqual([
       'from renditions',
       'update {"status":"published"}',
@@ -298,9 +313,9 @@ describe('acceptScanDrafts', () => {
   it('says how many went through when RLS filters part or all of the batch', async () => {
     // A filtered batch comes back without an error, exactly like a whole one.
     const part = fakeClient({ data: [{ id: 'a' }], error: null }).client;
-    await expect(acceptScanDrafts(part, ['a', 'b'])).rejects.toThrow('1 of 2 published');
+    await expect(acceptScanDrafts(part, 'track', ['a', 'b'])).rejects.toThrow('1 of 2 published');
     const none = fakeClient({ data: [], error: null }).client;
-    await expect(acceptScanDrafts(none, ['a', 'b'])).rejects.toThrow('0 of 2 published');
+    await expect(acceptScanDrafts(none, 'track', ['a', 'b'])).rejects.toThrow('0 of 2 published');
   });
 
   it('throws the server error as an Error, so the page can show its message', async () => {
@@ -310,7 +325,7 @@ describe('acceptScanDrafts', () => {
       data: null,
       error: { code: 'PGRST301', message: 'Your sign-in is being renewed. Try again in a moment.' },
     });
-    const accepting = acceptScanDrafts(client, ['a']);
+    const accepting = acceptScanDrafts(client, 'track', ['a']);
     await expect(accepting).rejects.toBeInstanceOf(Error);
     await expect(accepting).rejects.toThrow('Your sign-in is being renewed');
   });

@@ -132,6 +132,7 @@ export function LyricsPanel({
   busy,
   onPickLine,
   onSaveMore,
+  saveLabel = 'Save',
   onChangeShabad,
 }: {
   /** Folded or not, owned by the page so it holds from one segment to the next. */
@@ -145,6 +146,8 @@ export function LyricsPanel({
   busy: boolean;
   onPickLine: (link: ShabadLink) => void;
   onSaveMore: (more: { raag: string; taal: string }) => void;
+  /** "Send for review" where the raag and taal go to a reviewer as a proposal. */
+  saveLabel?: string;
   onChangeShabad: () => void;
 }) {
   // Seeded once: the page keys this panel on the row, so another row remounts it.
@@ -218,7 +221,7 @@ export function LyricsPanel({
                   className="h-8 w-48"
                 />
                 <Button type="submit" variant="outline" size="sm" disabled={!changed || busy}>
-                  Save
+                  {saveLabel}
                 </Button>
               </form>
             </More>

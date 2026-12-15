@@ -38,23 +38,6 @@ const SAMPLE = process.argv.includes('--sample');
 /** Seed anyway when a whole tree came back empty — see the guard in main(). */
 const ALLOW_PARTIAL = process.argv.includes('--allow-partial');
 
-/**
- * Where the listing requests leave from, when not from here.
- *
- * SGPC refuses its listings to GitHub's runners (403 on every attempt of every
- * crawl from 18 Oct 2026) and serves them to a home connection and to
- * Cloudflare. So crawl.yml sets these two and each request goes to the apps'
- * Worker instead, which fetches the same path on sgpc.net and returns it —
- * packages/api/src/sgpc-proxy.ts. Unset, as on a laptop, nothing changes.
- *
- * Only the fetch moves. Every URL parsed, logged and written to crawl.json is
- * still SGPC's own, so a track's url never names the proxy.
- */
-const PROXY_URL = process.env.SGPC_PROXY_URL?.replace(/\/+$/, '') || null;
-const PROXY_TOKEN = process.env.SGPC_PROXY_TOKEN || null;
-/** sgpc-proxy.ts sets this on its own refusals, which are not SGPC's and not worth a retry. */
-const PROXY_REFUSAL = 'x-crawl-proxy';
-
 const UA = 'kirtan-player-crawler/0.1 (archive indexer; contact: baljeet@underlings.com)';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -92,20 +75,24 @@ async function get(url: string, attempt = 0): Promise<string | null> {
   await sleep(RATE_MS);
   requestCount++;
   try {
-    const res = await fetch(PROXY_URL ? PROXY_URL + url.slice(ROOT.length) : url, {
-      headers: {
-        'user-agent': UA,
-        accept: 'text/html,*/*',
-        ...(PROXY_URL && { authorization: `Bearer ${PROXY_TOKEN}` }),
-      },
-      signal: AbortSignal.timeout(45_000),
+    const res = await fetch(url, {
+      headers: { 'user-agent': UA, accept: 'text/html,*/*' },
+      // Two minutes, where 45s was plenty from a runner in the US. Through the
+      // exit node (crawl.yml) a listing takes 5 to 15s on a good day and one
+      // was timed at over 90s. On the first crawl that way, 15 Dec 2026, one
+      // ragi's listing ran out of 45s five times in a row, and the seed, which
+      // cannot tell an unread listing from an emptied one, hid his 162
+      // recordings.
+      signal: AbortSignal.timeout(120_000),
     });
-    const refusal = res.headers.get(PROXY_REFUSAL);
-    if (refusal) {
-      errors.push({ url, message: `the crawl proxy refused it (${refusal})` });
-      return null;
+    if (isRetryable(res.status)) {
+      // Cloudflare marks its own refusals, and the log should repeat it. A 403
+      // from SGPC's firewall means this address is not served at all (see
+      // crawl.yml) and a 403 from the server behind it does not, and the day
+      // every runner was refused nothing in the log told the two apart.
+      const cloudflare = res.headers.get('cf-mitigated');
+      throw new Error(`HTTP ${res.status}${cloudflare ? ` (Cloudflare ${cloudflare})` : ''}`);
     }
-    if (isRetryable(res.status)) throw new Error(`HTTP ${res.status}`);
     if (!res.ok) {
       errors.push({ url, message: `HTTP ${res.status}` });
       return null;
@@ -309,15 +296,6 @@ async function crawlDayTree(now: string) {
 async function main() {
   const startedAt = new Date().toISOString();
   await mkdir(OUT_DIR, { recursive: true });
-
-  // Half a configuration is a mistake, not a preference: with the URL alone
-  // every request would be refused, and with the token alone the crawl would
-  // go direct and meet the 403 the proxy exists for.
-  if (Boolean(PROXY_URL) !== Boolean(PROXY_TOKEN)) {
-    throw new Error('SGPC_PROXY_URL and SGPC_PROXY_TOKEN go together: set both or neither.');
-  }
-  // Said once, so a red run shows which door the requests used.
-  console.log(PROXY_URL ? `fetching listings through ${PROXY_URL}` : 'fetching listings directly');
 
   const tracks = [
     ...(await crawlArtistTree('ragiwise', TREES.ragiwise, startedAt)),

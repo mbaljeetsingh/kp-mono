@@ -1,7 +1,6 @@
 /**
  * The production half of the `/banidb` seam: a Cloudflare Worker in front of
- * both web apps' static assets. It also carries the crawler's `/sgpc` route
- * (sgpc-proxy.ts), which is off wherever its secret is not set.
+ * both web apps' static assets.
  *
  * The apps call a relative `/banidb` (`BANIDB_BASE` in each app's links.ts)
  * rather than api.banidb.com, because BaniDB caches its allow-origin header
@@ -21,19 +20,15 @@
  * exported from index.ts: the Worker bundle should not carry supabase-js.
  */
 
-import { sgpcProxy } from './sgpc-proxy';
-
 const UPSTREAM = 'https://api.banidb.com/v2';
 const PREFIX = '/banidb/';
 
 /** The request headers BaniDB gets; everything else stays on our side. */
 const FORWARDED = ['accept', 'accept-language', 'content-type'];
 
+/** The one binding the Worker has: the app's built `dist`, with its SPA fallback. */
 export interface ProxyEnv {
-  /** The app's built `dist`, with its SPA fallback. */
   ASSETS: { fetch(request: Request): Promise<Response> };
-  /** A secret, set by the owner on the one Worker the crawl uses; see sgpc-proxy.ts. */
-  CRAWL_PROXY_TOKEN?: string;
 }
 
 /**
@@ -49,9 +44,6 @@ export function banidbUpstream(url: URL): string | null {
 
 export default {
   async fetch(request: Request, env: ProxyEnv): Promise<Response> {
-    const listing = await sgpcProxy(request, env.CRAWL_PROXY_TOKEN);
-    if (listing) return listing;
-
     const upstream = banidbUpstream(new URL(request.url));
 
     // Only /banidb/* is routed here first; anything else that reaches the

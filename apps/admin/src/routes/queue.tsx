@@ -10,7 +10,7 @@
  * selection dies when the route changes and Back lands everybody on the default
  * shelf no matter which one they were working through.
  */
-import { coverageOpen, DONE_SLACK_SECONDS } from '@kp/core';
+import { coverageOpen, DONE_SLACK_SECONDS, FIX_EDGE_SECONDS } from '@kp/core';
 import {
   requestScan,
   rescan,
@@ -88,12 +88,16 @@ export function QueueRoute() {
   const search = useSearch({ from: '/' });
 
   const { can, userId, permissionsLoading } = useSession();
-  // Reviewers' shelf: the drafts on it belong to nobody when the nightly scan
-  // picked the recording, and only reviewers can see — or publish — those. A
-  // link to it for anyone else lands on the default shelf.
+  // Reviewers publish what is on it; anyone who tags fixes it and sends it for
+  // review (rendition_proposals). For them the shelf holds only recordings
+  // with a nightly draft still open to them: no fix waiting from anyone, and
+  // nothing sent on it by them. A blocked account has neither, and a
+  // link to it lands on the default shelf.
   const canReview = can['renditions.review'];
+  const canFix = can['renditions.propose'] && !canReview;
   const asked: Shelf = search.shelf ?? 'todo';
-  const shelf: Shelf = asked === 'suggested' && !permissionsLoading && !canReview ? 'todo' : asked;
+  const shelf: Shelf =
+    asked === 'suggested' && !permissionsLoading && !canReview && !canFix ? 'todo' : asked;
   const tree = search.tree ?? null;
   // An explicit pick, or whatever fits the shelf. A pick that the new shelf
   // cannot answer falls back rather than ordering by something with no button.
@@ -115,7 +119,7 @@ export function QueueRoute() {
   const canScan = can['scans.request'];
   // Read by the Suggested shelf too, for when each was scanned and who asked.
   const scans = useScanStates(supabase, canScan || canReview);
-  const suggestedCount = useSuggestedCount(supabase, canReview);
+  const suggestedCount = useSuggestedCount(supabase, canReview || canFix, canFix);
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState<string | null>(null);
   // Keyed by track: a refusal belongs to the row that earned it, not to a line
@@ -147,6 +151,9 @@ export function QueueRoute() {
     sort,
     tree,
     search: term,
+    // Only where it filters: it is in the query key, and on every other shelf
+    // permissions arriving would refetch the same list under a new one.
+    unclaimed: canFix && shelf === 'suggested',
   });
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
 
@@ -171,7 +178,7 @@ export function QueueRoute() {
        * thing you actually work.
        */}
       <div className="flex flex-wrap gap-1 rounded-lg border border-border p-1">
-        {SHELVES.filter((s) => s.id !== 'suggested' || canReview).map((s) => (
+        {SHELVES.filter((s) => s.id !== 'suggested' || canReview || canFix).map((s) => (
           <button
             key={s.id}
             type="button"
@@ -197,8 +204,9 @@ export function QueueRoute() {
 
       {shelf === 'suggested' ? (
         <p className="-mt-2 text-xs text-muted-foreground">
-          Recordings the scanner suggested shabads for. Check the edges and publish, or delete the
-          ones that are wrong.
+          {canFix
+            ? `Recordings the scanner suggested shabads for. Listen, fix the edges, and send each one for review — a fix that moves an edge ${FIX_EDGE_SECONDS} s or more counts toward your trust ladder.`
+            : 'Recordings the scanner suggested shabads for. Check the edges and publish, or delete the ones that are wrong.'}
         </p>
       ) : null}
 
@@ -286,7 +294,8 @@ export function QueueRoute() {
                   {suggested ? (
                     <>
                       <Badge className="shrink-0 bg-primary/15 text-primary">
-                        {r.scan_drafts} {r.scan_drafts === 1 ? 'draft' : 'drafts'}
+                        {canFix ? r.scan_unclaimed : r.scan_drafts}{' '}
+                        {(canFix ? r.scan_unclaimed : r.scan_drafts) === 1 ? 'draft' : 'drafts'}
                       </Badge>
                       {r.published > 0 ? (
                         <Badge variant="secondary" className="shrink-0">
