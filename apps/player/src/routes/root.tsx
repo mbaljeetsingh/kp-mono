@@ -118,9 +118,14 @@ export function RootLayout() {
               grows if it is taken up. Sitting in a stack with Source it read as
               one more footer link; alone between two rules it reads as the
               thing the app wants.
+
+              A new tab, because the workbench is another site: leaving in this
+              one would stop whatever is playing.
             */}
             <a
               href={CONTRIBUTE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               className="my-1 flex items-center gap-2 border-y border-border py-3 pl-3 pr-2 text-sm font-medium text-primary hover:bg-primary/10"
             >
               <Users className="size-4 shrink-0" />
