@@ -221,12 +221,6 @@ it, so links shared before 1.0.4 no longer resolve.
   redeploys both apps through the workspace graph. Listing `/banidb/*` in
   `run_worker_first` puts it ahead of the fallback; the incident that ordering
   prevents is in the file.
-- The same Worker carries `/sgpc/*`, the weekly crawl's route to SGPC's
-  directory listings (`packages/api/src/sgpc-proxy.ts`), listed in
-  `run_worker_first` on the admin only. SGPC refuses those listings to GitHub's
-  runners and serves them to Cloudflare, so the crawl asks the Worker to fetch
-  them. It is off without the `CRAWL_PROXY_TOKEN` secret, which only the
-  admin's Worker is given; the settings are in the README.
 - The apple-app-site-association type comes from `apps/player/public/_headers`.
 
 `.github/workflows/deploy.yml` builds with `pnpm --filter @kp/<app> build` and
@@ -268,9 +262,12 @@ admin). The secrets and variables it needs are in the README.
   package does not export. A plain FlatList is never registered. Enabling an
   experimental flag across the navigation layer is not worth a scroll
   animation; the prop starts working when gamma ships by default.
-- SGPC refuses the artist-roster endpoint from GitHub's IP ranges: 200 from a
-  residential connection, 403 from a runner. The weekly crawl tolerates it;
-  photos refresh with `pnpm crawl:artists && pnpm seed:artists` from a laptop.
+- SGPC's Cloudflare challenges the crawler from every GitHub-hosted runner: 200
+  from a residential connection, 403 from a runner. The weekly crawl therefore
+  leaves through a Tailscale exit node at home (`crawl.yml`, and the README for
+  its settings), which can be off or offline. When it is, that week's run fails
+  early and is started again by hand, or the crawl and seed are run from a
+  laptop.
 - The `react-hooks` findings that stand are suppressed at the line, each with
   its reason, and no other is reported: ten findings at eight sites,
   counted when lint moved from ESLint to Oxlint (December 2026; both reported
