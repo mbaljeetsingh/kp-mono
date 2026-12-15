@@ -33,45 +33,94 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @kp/crawler
-      # SGPC refuses its listings to GitHub's runners: 403 on every attempt of
-      # every run from 18 Oct 2026. It serves them to Cloudflare, so the listing
-      # requests go through the admin's Worker (packages/api/src/sgpc-proxy.ts),
-      # which wants the same token as its CRAWL_PROXY_TOKEN secret. With both
-      # unset the crawl goes direct, which from here means the 403; with only
-      # one, it stops before the first request and says so.
+
+      # SGPC's Cloudflare answers every GitHub-hosted runner with a challenge
+      # page (403, `cf-mitigated: challenge`), listings and roster alike. No
+      # crawl got through from 18 Oct 2026, and on 15 Dec the same held for the
+      # Linux, ARM, macOS and Windows runners. A home connection is served
+      # normally. So for the two steps that read SGPC, the runner joins the
+      # tailnet and sends its traffic out through an exit node at home, and SGPC
+      # sees the request it would see from a laptop.
+      #
+      # A Cloudflare Worker fetching the listings on the runner's behalf was
+      # tried first (#183) and is challenged the same way. Do not bring it back.
+      - uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          log-mode: quiet
+      # The exit node is a PC, so it can be off or asleep. Then this step fails
+      # within two minutes and says so, nothing is crawled or seeded, and the
+      # run can be started again by hand once the PC is on.
+      #
+      # Nothing here prints an address. This log is public, and both
+      # `tailscale ping` and the trace below name the home IP, so one is
+      # silenced and the other only compared.
+      - name: Leave through the exit node
+        env:
+          EXIT_NODE: ${{ secrets.TS_EXIT_NODE }}
+        run: |
+          if [ -z "$EXIT_NODE" ]; then
+            echo "::error::TS_EXIT_NODE is not set: the Tailscale name or 100.x address of the exit node."
+            exit 1
+          fi
+          address() { curl -s --max-time 20 https://www.cloudflare.com/cdn-cgi/trace | sed -n 's/^ip=//p' || true; }
+          direct=$(address)
+
+          reachable=
+          for _ in $(seq 1 24); do
+            if tailscale ping -c 1 "$EXIT_NODE" >/dev/null 2>&1; then
+              reachable=yes
+              break
+            fi
+            sleep 5
+          done
+          if [ -z "$reachable" ]; then
+            echo "::error::The exit node did not answer. Is the PC on, awake and connected to Tailscale?"
+            exit 1
+          fi
+
+          sudo tailscale set --exit-node="$EXIT_NODE" --exit-node-allow-lan-access
+          sleep 5
+          through=$(address)
+          if [ -z "$through" ] || [ "$through" = "$direct" ]; then
+            echo "::error::Traffic is not leaving through the exit node. Is it approved as an exit node, and may tag:ci use it?"
+            exit 1
+          fi
+          echo "Traffic now leaves through the exit node."
+
       - run: node --experimental-strip-types packages/crawler/src/crawl.ts
-        env:
-          SGPC_PROXY_URL: ${{ vars.SGPC_PROXY_URL }}
-          SGPC_PROXY_TOKEN: ${{ secrets.SGPC_PROXY_TOKEN }}
-      - run: node --experimental-strip-types packages/crawler/src/seed.ts
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
 
       # Artist roster and photos. Independent of the track crawl above — it
-      # reads SGPC's cards.php, not the file listings — but the seeding order
-      # matters: seed-artists links a photo with `update ... where name = ?`
-      # and never inserts, so the artist rows seed.ts derives from the crawled
-      # directories have to be in place first.
+      # reads SGPC's cards.php, not the file listings — so it runs here, while
+      # the exit node is still in use, and its seeding waits below: seed-artists
+      # links a photo with `update ... where name = ?` and never inserts, so the
+      # artist rows seed.ts derives from the crawled directories have to be in
+      # place first.
       #
       # ~204 photos at 400ms apiece, so roughly two minutes. The runner's disk
       # is empty every time, which is the point: crawl-artists skips whatever
       # is already cached, so on a persistent box a portrait SGPC *replaced*
       # would never be picked up, while here the whole set refreshes for free.
       #
-      # `continue-on-error` because SGPC now refuses this endpoint from GitHub's
-      # IP ranges outright. The same request with the same user-agent returns
-      # 200 from a residential connection and 403 from a runner, four times over
-      # 71 seconds — so the existing retry cannot help, and no change on our side
-      # will. What it was costing was the whole weekly job: tracks crawl and seed
-      # fine in the steps above, then this one exits 1 and the run goes red for
-      # something that is not ours and is not the catalogue.
-      #
-      # The step still shows as failed, so nobody mistakes stale photos for fresh
-      # ones. When they need refreshing, `pnpm crawl:artists && pnpm seed:artists`
-      # from a laptop works — that is the same code, from an IP SGPC accepts.
+      # `continue-on-error` because photos are not the catalogue. Without it a
+      # roster that fails here would skip seed.ts below and throw away a track
+      # crawl that had just succeeded. The step still shows as failed, so nobody
+      # mistakes stale photos for fresh ones.
       - run: node --experimental-strip-types packages/crawler/src/crawl-artists.ts
         continue-on-error: true
+
+      # Supabase needs no exit node, and seeding should not depend on a PC
+      # staying awake a minute longer than the crawl did.
+      - name: Stop using the exit node
+        if: always()
+        run: sudo tailscale set --exit-node= || true
+
+      - run: node --experimental-strip-types packages/crawler/src/seed.ts
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       - run: node --experimental-strip-types packages/crawler/src/seed-artists.ts
         continue-on-error: true
         env:
