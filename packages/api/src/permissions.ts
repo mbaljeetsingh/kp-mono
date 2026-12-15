@@ -150,6 +150,8 @@ export interface AdminUser {
   published: number;
   /** When an admin last lowered their trust; the ladder skips them until raised. */
   demoted_at: string | null;
+  /** Approved fixes credited to them: the ladder counts these beside published. */
+  fixes: number;
 }
 
 /**

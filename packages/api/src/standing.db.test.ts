@@ -56,7 +56,7 @@ let contributor: SupabaseClient;
 let contributorId: string;
 let trackId: string;
 let ids: string[] = [];
-let before: { published: number; pending: number };
+let before: { published: number; pending: number; fixes: number };
 
 async function publish(n: number) {
   const batch = ids.splice(0, n);
@@ -80,10 +80,12 @@ beforeAll(async () => {
 
   const start = await fetchStanding(contributor, contributorId);
   expect(start.trust, 'the seed contributor must be a contributor').toBe('contributor');
-  // Earlier work counts too; the walk needs room to stop one short.
-  expect(start.published, 'the seed contributor is already near the threshold').toBeLessThan(
-    TRUSTED_AT - 1
-  );
+  // Earlier work counts too, approved fixes included; the walk needs room to
+  // stop one short.
+  expect(
+    start.published + start.fixes,
+    'the seed contributor is already near the threshold'
+  ).toBeLessThan(TRUSTED_AT - 1);
   before = start;
   const { data: own } = await contributor
     .from('profiles')
@@ -100,7 +102,7 @@ beforeAll(async () => {
     .limit(1)
     .single();
   trackId = track!.id;
-  const need = TRUSTED_AT - start.published;
+  const need = TRUSTED_AT - start.published - start.fixes;
   const { data, error } = await contributor
     .from('renditions')
     .insert(
@@ -140,6 +142,7 @@ it('counts a draft as pending, and a publish moves it across', async () => {
     trust: 'contributor',
     published: before.published,
     pending: before.pending + drafts,
+    fixes: before.fixes,
     held: false,
   });
 
@@ -152,14 +155,14 @@ it('counts a draft as pending, and a publish moves it across', async () => {
 it('one short of the threshold is still a contributor', async () => {
   await publish(ids.length - 1);
   const s = await fetchStanding(contributor, contributorId);
-  expect(s.published).toBe(TRUSTED_AT - 1);
+  expect(s.published + s.fixes).toBe(TRUSTED_AT - 1);
   expect(s.trust).toBe('contributor');
 });
 
 it('the publish that makes the threshold promotes to trusted', async () => {
   await publish(1);
   const s = await fetchStanding(contributor, contributorId);
-  expect(s.published).toBe(TRUSTED_AT);
+  expect(s.published + s.fixes).toBe(TRUSTED_AT);
   expect(s.trust).toBe('trusted');
   // And the matrix agrees: trusted publishes its own work.
   const { data } = await contributor.rpc('authorize', { requested: 'renditions.publish' });

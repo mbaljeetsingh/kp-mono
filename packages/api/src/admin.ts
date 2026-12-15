@@ -36,6 +36,12 @@ export const recordingSchema = z.object({
   last_activity_at: z.string().nullish(),
   /** Scan drafts not yet published: what the Suggested shelf turns on. */
   scan_drafts: z.number(),
+  /**
+   * Of those, the nightly ones still open to the caller: no fix waiting from
+   * anyone, and nothing sent on it by the caller. A contributor's Suggested
+   * shelf turns on this, or it fills with recordings they have already done.
+   */
+  scan_unclaimed: z.number(),
 });
 
 export const renditionSchema = z.object({
@@ -115,7 +121,7 @@ export const SHELF_DEFAULT_SORT: Record<Shelf, Sort> = {
 const RECORDING_COLUMNS =
   'id,url,tree,title,artist_dir,artist_photo,date,raw_filename,' +
   'slot_start_sec,slot_end_sec,est_seconds,renditions,published,' +
-  'untagged_seconds,tagged_done_at,last_activity_at,scan_drafts';
+  'untagged_seconds,tagged_done_at,last_activity_at,scan_drafts,scan_unclaimed';
 
 /**
  * Escape a term for a PostgREST `or` list.
@@ -194,14 +200,14 @@ export function useScanStates(client: KpClient, enabled: boolean) {
  * would know to look. Under ['recordings'], so whatever refreshes the shelves
  * after a publish or a delete refreshes this too.
  */
-export function useSuggestedCount(client: KpClient, enabled: boolean) {
+export function useSuggestedCount(client: KpClient, enabled: boolean, unclaimed = false) {
   return useQuery({
-    queryKey: ['recordings', 'suggested-count'],
+    queryKey: ['recordings', 'suggested-count', unclaimed],
     queryFn: async () => {
       const { count, error } = await client
         .from('recordings')
         .select('id', { count: 'exact', head: true })
-        .gt('scan_drafts', 0);
+        .gt(unclaimed ? 'scan_unclaimed' : 'scan_drafts', 0);
       if (error) throw toError(error);
       return count ?? 0;
     },
@@ -211,6 +217,11 @@ export function useSuggestedCount(client: KpClient, enabled: boolean) {
 
 export interface RecordingFilters {
   shelf: Shelf;
+  /**
+   * The Suggested shelf for someone who fixes drafts rather than reviews
+   * them: only recordings with a nightly draft still open to them (scan_unclaimed).
+   */
+  unclaimed?: boolean;
   sort: Sort;
   tree: string | null;
   search: string;
@@ -255,7 +266,7 @@ export async function listRecordings(
   } else if (filters.shelf === 'suggested') {
     // Across the coverage shelves on purpose: a recording mostly tagged by
     // hand can still have a scan draft waiting at its edge.
-    query = query.gt('scan_drafts', 0);
+    query = query.gt(filters.unclaimed ? 'scan_unclaimed' : 'scan_drafts', 0);
   }
 
   /*
@@ -364,7 +375,14 @@ export async function getRecording(client: KpClient, id: string): Promise<Record
 
 export function useRecordings(client: KpClient, filters: RecordingFilters) {
   return useInfiniteQuery({
-    queryKey: ['recordings', filters.shelf, filters.sort, filters.tree, filters.search],
+    queryKey: [
+      'recordings',
+      filters.shelf,
+      filters.sort,
+      filters.tree,
+      filters.search,
+      filters.unclaimed ?? false,
+    ],
     queryFn: ({ pageParam }) => listRecordings(client, filters, pageParam as number),
     initialPageParam: 0,
     getNextPageParam: (last, all) => (last.hasMore ? all.length * PAGE_SIZE : undefined),
@@ -527,7 +545,27 @@ export async function setRenditionStatus(
  * showed. Counted, because RLS can filter part of the batch as silently as
  * all of it.
  */
-export async function acceptScanDrafts(client: KpClient, ids: string[]): Promise<void> {
+export async function acceptScanDrafts(
+  client: KpClient,
+  trackId: string,
+  ids: string[]
+): Promise<void> {
+  // A draft somebody sent for review is theirs to have judged in Review:
+  // published here, the scanner's version would go out over their fix unseen.
+  // Through claimed_scan_drafts, not the table: a trusted account publishing
+  // the scan it asked for cannot read a contributor's proposal.
+  const held = await client.rpc('claimed_scan_drafts', { track: trackId });
+  if (held.error) throw toError(held.error);
+  const waiting = new Set(
+    ((held.data ?? []) as { rendition_id: string }[])
+      .map((h) => h.rendition_id)
+      .filter((id) => ids.includes(id))
+  );
+  if (waiting.size) {
+    throw new Error(
+      `${waiting.size} of these have a suggestion waiting in Review. Decide those there first.`
+    );
+  }
   const { data, error } = await client
     .from('renditions')
     // No updated_at: the touch trigger stamps real changes, and leaving it out
@@ -797,9 +835,11 @@ export function usePendingTabCounts(client: KpClient, userId: string, enabled: b
 /* ── The trust ladder ─────────────────────────────────────────────────── */
 
 /**
- * Must match `threshold` in maybe_promote() (20260804000100_functions.sql).
- * Only the bar reads it — the promotion itself happens in the trigger — so a
- * drift shows a wrong "to go", never a wrong trust level.
+ * Must match `threshold` in private.promote_if_due()
+ * (20261215000000_rendition_proposals.sql), which maybe_promote() and an
+ * approved fix both go through. Only the bar reads it — the promotion itself
+ * happens in the database — so a drift shows a wrong "to go", never a wrong
+ * trust level.
  */
 export const TRUSTED_AT = 20;
 
@@ -807,8 +847,14 @@ export interface Standing {
   trust: string;
   /** All of it, scan drafts included: only trusted and up can request scans. */
   published: number;
-  /** Everything not yet published — what sits in the review queue. */
+  /** Everything not yet published, and open proposals — what sits in the review queue. */
   pending: number;
+  /**
+   * Fixes and changes a reviewer approved that earned credit
+   * (rendition_proposals.credited). They count toward TRUSTED_AT with
+   * `published`: the trigger promotes on the sum.
+   */
+  fixes: number;
   /**
    * An admin lowered them (profiles.demoted_at), so the ladder will not
    * promote them however many publish; promoting by hand lifts it.
@@ -826,12 +872,13 @@ export async function fetchStanding(client: KpClient, userId: string): Promise<S
   ]);
   if (profile.error) throw toError(profile.error);
   if (stats.error) throw toError(stats.error);
-  const row = (stats.data as { published: number; pending: number }[] | null)?.[0];
+  const row = (stats.data as { published: number; pending: number; fixes?: number }[] | null)?.[0];
   const own = profile.data as { trust: string; demoted_at?: string | null };
   return {
     trust: own.trust,
     published: Number(row?.published ?? 0),
     pending: Number(row?.pending ?? 0),
+    fixes: Number(row?.fixes ?? 0),
     held: own.trust === 'contributor' && Boolean(own.demoted_at),
   };
 }
