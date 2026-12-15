@@ -28,7 +28,12 @@
     // Worker runs), but only by default: a navigation to the same URL got
     // index.html with a 200, the incident exactly. Named, the order is stated
     // rather than inferred, and holds for both.
-    "run_worker_first": ["/banidb/*"],
+    //
+    // /sgpc/* is the weekly crawl's route to SGPC's listings (sgpc-proxy.ts),
+    // on this app only: the player's Worker never gets the secret. It needs
+    // the same ordering, or the crawler would be handed index.html with a 200
+    // and parse it as an empty listing.
+    "run_worker_first": ["/banidb/*", "/sgpc/*"],
   },
   "routes": [{ "pattern": "contribute.kirtanplayer.com", "custom_domain": true }],
   // The custom domain is the only public host. Version URLs stay on, because

@@ -153,6 +153,26 @@ limit, and a zero-track tree refuses to write `crawl.json` at all, so the last
 good crawl survives and the workflow goes red. `--allow-partial` overrides it;
 `--sample` is exempt.
 
+**From GitHub, the crawl reads SGPC through the admin's Worker.** From 18 Oct
+2026 the `403` stopped being intermittent: every attempt of every run from a
+GitHub runner was refused, while the same request got `200` from a home
+connection and (measured from a Worker on 15 Dec 2026) from Cloudflare. So
+`crawl.yml` sends each listing request to `/sgpc/*` on
+contribute.kirtanplayer.com, which fetches the same path on sgpc.net
+(`packages/api/src/sgpc-proxy.ts`): a shared token, `GET` only, the three
+trees, and directory listings only, never a recording. Three settings turn it
+on, and without them the route is off and the crawl goes direct, as it does
+from a laptop:
+
+| where                         | name                | value                                      |
+| ----------------------------- | ------------------- | ------------------------------------------ |
+| `kirtan-admin` Worker, secret | `CRAWL_PROXY_TOKEN` | a long random string                       |
+| repository secret             | `SGPC_PROXY_TOKEN`  | the same string                            |
+| repository variable           | `SGPC_PROXY_URL`    | `https://contribute.kirtanplayer.com/sgpc` |
+
+The artist roster and photos still go direct, and are still refused from a
+runner; they refresh from a laptop.
+
 **After any `supabase db reset`, run `seed-artists.ts` too.** Object bytes live
 outside Postgres, so a reset (or restoring a `pg_dump` into a fresh project)
 brings back the `artists.photo_path` values while the images themselves are

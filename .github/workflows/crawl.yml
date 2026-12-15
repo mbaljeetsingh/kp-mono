@@ -33,7 +33,16 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @kp/crawler
+      # SGPC refuses its listings to GitHub's runners: 403 on every attempt of
+      # every run from 18 Oct 2026. It serves them to Cloudflare, so the listing
+      # requests go through the admin's Worker (packages/api/src/sgpc-proxy.ts),
+      # which wants the same token as its CRAWL_PROXY_TOKEN secret. With both
+      # unset the crawl goes direct, which from here means the 403; with only
+      # one, it stops before the first request and says so.
       - run: node --experimental-strip-types packages/crawler/src/crawl.ts
+        env:
+          SGPC_PROXY_URL: ${{ vars.SGPC_PROXY_URL }}
+          SGPC_PROXY_TOKEN: ${{ secrets.SGPC_PROXY_TOKEN }}
       - run: node --experimental-strip-types packages/crawler/src/seed.ts
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
