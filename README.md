@@ -154,9 +154,9 @@ good crawl survives and the workflow goes red. `--allow-partial` overrides it;
 `--sample` is exempt.
 
 **From GitHub, the crawl leaves through a home connection.** From 18 Oct 2026
-the `403` stopped being intermittent: SGPC's Cloudflare answers every
-GitHub-hosted runner with a challenge page, listings and artist roster alike,
-and serves a home connection normally. So `crawl.yml` joins the runner to a
+the `403` stopped being intermittent: SGPC's Cloudflare challenges the crawler
+from every GitHub-hosted runner, and serves the same request from a home
+connection. So `crawl.yml` joins the runner to a
 [Tailscale](https://tailscale.com) network and, for the two steps that read
 SGPC, sends its traffic out through an exit node at home. Nothing from the
 repository runs on that machine; it only forwards traffic. It does have to be

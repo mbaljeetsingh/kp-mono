@@ -262,12 +262,12 @@ admin). The secrets and variables it needs are in the README.
   package does not export. A plain FlatList is never registered. Enabling an
   experimental flag across the navigation layer is not worth a scroll
   animation; the prop starts working when gamma ships by default.
-- SGPC's Cloudflare challenges every GitHub-hosted runner, listings and artist
-  roster alike: 200 from a residential connection, 403 from a runner. The weekly
-  crawl therefore leaves through a Tailscale exit node at home (`crawl.yml`,
-  and the README for its settings), which is a PC and can be off. When it is,
-  that week's run fails early and is started again by hand, or the crawl and
-  seed are run from a laptop.
+- SGPC's Cloudflare challenges the crawler from every GitHub-hosted runner: 200
+  from a residential connection, 403 from a runner. The weekly crawl therefore
+  leaves through a Tailscale exit node at home (`crawl.yml`, and the README for
+  its settings), which can be off or offline. When it is, that week's run fails
+  early and is started again by hand, or the crawl and seed are run from a
+  laptop.
 - The `react-hooks` findings that stand are suppressed at the line, each with
   its reason, and no other is reported: ten findings at eight sites,
   counted when lint moved from ESLint to Oxlint (December 2026; both reported
