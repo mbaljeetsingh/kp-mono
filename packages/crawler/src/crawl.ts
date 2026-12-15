@@ -77,7 +77,13 @@ async function get(url: string, attempt = 0): Promise<string | null> {
   try {
     const res = await fetch(url, {
       headers: { 'user-agent': UA, accept: 'text/html,*/*' },
-      signal: AbortSignal.timeout(45_000),
+      // Two minutes, where 45s was plenty from a runner in the US. Through the
+      // exit node (crawl.yml) a listing takes 5 to 15s on a good day and one
+      // was timed at over 90s. On the first crawl that way, 15 Dec 2026, one
+      // ragi's listing ran out of 45s five times in a row, and the seed, which
+      // cannot tell an unread listing from an emptied one, hid his 162
+      // recordings.
+      signal: AbortSignal.timeout(120_000),
     });
     if (isRetryable(res.status)) {
       // Cloudflare marks its own refusals, and the log should repeat it. A 403

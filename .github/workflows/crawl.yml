@@ -24,10 +24,9 @@ on:
 jobs:
   crawl:
     runs-on: ubuntu-latest
-    # Through the exit node a listing takes several seconds, not one: measured
-    # 15 Dec 2026, 5 to 7s each from an Indian connection against 1s from a
-    # runner in the US. ~670 of them can pass the hour the direct crawl never
-    # came near.
+    # Through the exit node a request takes several seconds, not one. The first
+    # full run that way, 15 Dec 2026, took 70 minutes, 32 for the listings and
+    # 34 for the photos, against the 11 the direct crawl took.
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
