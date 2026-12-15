@@ -130,8 +130,8 @@ jobs:
         env:
           NODE_OPTIONS: --network-family-autoselection-attempt-timeout=5000
 
-      # Supabase needs no exit node, and seeding should not depend on a PC
-      # staying awake a minute longer than the crawl did.
+      # Supabase needs no exit node, and seeding should not depend on a machine
+      # at home staying up a minute longer than the crawl did.
       - name: Stop using the exit node
         if: always()
         run: sudo tailscale set --exit-node= || true
