@@ -80,7 +80,7 @@ jobs:
           # on the runner's network that day: on 15 Dec one run failed here two
           # minutes after another had crawled through the same exit node.
           reachable=
-          for _ in $(seq 1 24); do
+          for _ in $(seq 1 12); do
             if tailscale ping --until-direct=false -c 1 "$EXIT_NODE" >/dev/null 2>&1; then
               reachable=yes
               break
@@ -116,7 +116,8 @@ jobs:
       # artist rows seed.ts derives from the crawled directories have to be in
       # place first.
       #
-      # ~204 photos at 400ms apiece, so roughly two minutes. The runner's disk
+      # ~204 photos: two minutes direct, 7 to 34 through the exit node on the two
+      # runs of 15 Dec 2026. The runner's disk
       # is empty every time, which is the point: crawl-artists skips whatever
       # is already cached, so on a persistent box a portrait SGPC *replaced*
       # would never be picked up, while here the whole set refreshes for free.
@@ -125,8 +126,13 @@ jobs:
       # roster that fails here would skip seed.ts below and throw away a track
       # crawl that had just succeeded. The step still shows as failed, so nobody
       # mistakes stale photos for fresh ones.
+      #
+      # Bounded for the same reason: the seed waits behind this step, and 204
+      # photos that each ran out their 30s would outlast the job and take a
+      # good crawl with them.
       - run: node --experimental-strip-types packages/crawler/src/crawl-artists.ts
         continue-on-error: true
+        timeout-minutes: 45
         env:
           NODE_OPTIONS: --network-family-autoselection-attempt-timeout=5000
 
