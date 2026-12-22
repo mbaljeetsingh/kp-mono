@@ -50,6 +50,13 @@ CI_RTF = 0.3
 # minutes long: the decoded length was ffprobe's exactly, or up to 0.5%
 # longer, never shorter.
 WHOLE = 0.98
+# ffmpeg waits forever on a socket that stops sending: on 16 December 2026 one
+# fetch held the nightly scan for three hours, until the job's own timeout, and
+# --deadline-min only stops new recordings starting. So: no bytes for STALL_SEC
+# is a failure, and so is a fetch past FETCH_MAX_SEC, for a server that trickles
+# (measured on a runner: 6 s per 10 minutes of audio).
+STALL_SEC, FETCH_MAX_SEC = 60, 20 * 60
+FETCH_TRIES, FETCH_PAUSE = 2, 10
 
 
 def duration(url):
@@ -73,30 +80,64 @@ def _save(path, payload):
     os.replace(f"{path}.part", path)
 
 
+def _download(url, wav):
+    """`url` as 16 kHz mono wav at `wav`, or an error — never a hang.
+
+    To a side name, renamed once complete: an interrupted fetch must not leave
+    a wav the next run takes for the recording."""
+    try:
+        err = subprocess.run(
+            ["ffmpeg", "-loglevel", "error", "-y",
+             "-rw_timeout", str(STALL_SEC * 1_000_000), "-i", url,
+             "-ar", str(SR), "-ac", "1", "-f", "wav", f"{wav}.part"],
+            stderr=subprocess.PIPE, text=True, errors="replace",
+            timeout=FETCH_MAX_SEC, check=True).stderr
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"sgpc.net was still sending the recording after "
+                           f"{FETCH_MAX_SEC // 60} minutes") from None
+    except subprocess.CalledProcessError as e:
+        print(f"  ffmpeg: {e.stderr.strip()[-300:]}", flush=True)
+        raise
+    # A stall mid-file ends like any dropped download: exit 0, with the part
+    # that came. Said here too, since fetch_wav can only measure a recording
+    # whose length ffprobe could read. Not -xerror, which would also refuse a
+    # recording for one damaged frame.
+    if err.strip():
+        print(f"  ffmpeg: {err.strip()[-300:]}", flush=True)
+    if "timed out" in err:
+        raise RuntimeError("sgpc.net stopped sending the recording")
+    os.replace(f"{wav}.part", wav)
+
+
 def fetch_wav(track_id, url):
     """The recording as 16 kHz mono wav in the cache, fetched once, and whole."""
     wav = f"{CACHE}/track_{track_id}.wav"
-    if not os.path.exists(wav):
-        print("  fetching audio…", flush=True)
-        # To a side name, renamed once complete: an interrupted fetch must not
-        # leave a wav the next run takes for the recording.
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", url,
-                        "-ar", str(SR), "-ac", "1", "-f", "wav",
-                        f"{wav}.part"], check=True)
-        os.replace(f"{wav}.part", wav)
-    # ffmpeg ends a dropped download as if the file had ended, exit 0, and a
-    # short transcript is the recording's for good: everything past the cut
-    # would read as a mistag, and no re-cut heals it, the key holding no edges.
-    # So the audio must be as long as sgpc.net says before anything reads it —
-    # transcribe, or loudness on a re-scan whose transcript was stored — and a
-    # short one is removed so the next run fetches it again.
-    want = duration(url)
-    got = sf.info(wav).duration
-    if want and got < WHOLE * want:
-        os.remove(wav)
-        raise RuntimeError(f"fetched {got:.0f}s of a {want:.0f}s recording: "
-                           f"the download was cut short")
-    return wav
+    # Tried again here because nothing else will: a recording the nightly run
+    # picked itself is not retried once it has failed (scan_track.next_request).
+    for left in range(FETCH_TRIES - 1, -1, -1):
+        try:
+            if not os.path.exists(wav):
+                print("  fetching audio…", flush=True)
+                _download(url, wav)
+            # ffmpeg ends a dropped download as if the file had ended, exit 0,
+            # and a short transcript is the recording's for good: everything
+            # past the cut would read as a mistag, and no re-cut heals it, the
+            # key holding no edges. So the audio must be as long as sgpc.net
+            # says before anything reads it — transcribe, or loudness on a
+            # re-scan whose transcript was stored — and a short one is removed
+            # and fetched again.
+            want = duration(url)
+            got = sf.info(wav).duration
+            if want and got < WHOLE * want:
+                os.remove(wav)
+                raise RuntimeError(f"fetched {got:.0f}s of a {want:.0f}s "
+                                   f"recording: the download was cut short")
+            return wav
+        except (RuntimeError, subprocess.CalledProcessError) as e:
+            if not left:
+                raise
+            print(f"  fetch failed ({str(e)[:120]}); trying again", flush=True)
+            time.sleep(FETCH_PAUSE)
 
 
 def transcribe(track_id, url, store=True, timings=None, asr=True):
@@ -160,16 +201,26 @@ def transcribe(track_id, url, store=True, timings=None, asr=True):
 LOUD_HOP = 0.1
 
 
-def loudness(track_id, url):
-    """The recording's level in dB per LOUD_HOP s, or None if its audio cannot
-    be had. A re-scan reads both passes from storage and fetched no audio, so
-    it is fetched here: without it a re-scan would leave ends where a first
-    scan of the same recording moves them. Only edges hang on it, so a failed
-    fetch costs the end snap, not the scan."""
+def recording(track_id, url):
+    """The recording's wav, or None if its audio cannot be had. A re-scan reads
+    both passes from storage and fetched no audio, so it is fetched here:
+    without it a re-scan would leave edges where a first scan of the same
+    recording moves them. Only edges hang on it, so a failed fetch costs their
+    last few seconds, not the scan."""
     try:
-        a = sf.read(fetch_wav(track_id, url), dtype="float32")[0]
+        return fetch_wav(track_id, url)
     except Exception as e:
-        print(f"  no audio for the end snap ({e}); ends stay", flush=True)
+        print(f"  no audio to place edges on ({e}); they stay", flush=True)
+        return None
+
+
+def loudness(wav):
+    """The recording's level in dB per LOUD_HOP s, or None if it cannot be
+    read: only the end snap hangs on it."""
+    try:
+        a = sf.read(wav, dtype="float32")[0]
+    except Exception as e:
+        print(f"  no level for the end snap ({e}); ends stay", flush=True)
         return None
     step = int(SR * LOUD_HOP)
     n = len(a) // step

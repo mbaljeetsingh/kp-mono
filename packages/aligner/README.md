@@ -93,7 +93,8 @@ bucket) and reads everything off that one transcript:
 
 1. **Shortlist** the 16 shabads whose lines win the most windows across the
    Guru Granth Sahib and Bhai Gurdas Ji's Vaaran and Kabit (`corpus.py`,
-   fetched once from BaniDB). BaniDB word search on CTC transcripts missed
+   fetched once from BaniDB), less the titles printed over the Vaaran's
+   pauris, which nobody sings. BaniDB word search on CTC transcripts missed
    the right shabad on most recordings.
 2. **Regions** from per-second evidence per shortlisted shabad, less what that
    shabad scores on unrelated Gurbani above a typical one (`corpus.chance`: a
@@ -105,8 +106,13 @@ bucket) and reads everything off that one transcript:
 4. **Edges** placed again from 5 s evidence, grown outward from inside, then
    where a reviewer puts them: the start 1-2 s before the first sung word
    (past the one- and two-letter text the model writes over harmonium), the
-   end in the quiet gap after the last word rather than cut mid-sound. The end
-   needs the audio's level, so a re-scan fetches the audio again.
+   end in the quiet gap after the last word rather than cut mid-sound. The
+   start is then heard again: the 56 s of audio around it goes through the model
+   once more and the shabad's lines are matched against its raw output, a frame
+   every 0.04 s, beside the previous shabad's lines and the chants sung between
+   shabads (`onset.py`). The draft before is trimmed if it ran past that start;
+   a shabad not heard there keeps the start it had. Both need the audio, so a
+   re-scan fetches it again.
 5. **Align** on the draft's span: its confidence is a second gate (below 0.6
    the region is a pointer), its timings are the draft's `line_timings`.
 
@@ -134,10 +140,14 @@ those end anywhere but `published as drafted`. A draft from before the scanner
 recorded its drafted shabad, edited before this was added, reads `published,
 shabad unknown`: whether it was re-tagged is lost.
 
-Published parts are left alone: the scan never edits a rendition, skips a
-shabad already tagged on the recording, and drafts nothing — nor points at
+Published parts are left alone: the scan never edits a rendition, skips a part
+of a shabad already tagged there, and drafts nothing — nor points at
 anything — lying mostly inside a published one (`SETTLED`, in `write_drafts`
 rather than the matching, since `eval_scan.py` scores against those renditions).
+A shabad that comes round again at least a minute away from where it is tagged
+gets a second draft (`already_here`); until December 2026 the later part was
+dropped, so _Scan again_ on an older recording adds the parts it missed —
+unless that shabad was rejected there, which rules it out for the whole recording.
 A person's unpublished draft is claimed short of settled: a region lying mostly
 inside one becomes a pointer, never a second draft over the same minutes.
 Routine banis — So Dar, the Pavan Guru salok, Anand Sahib, Basant ki Vaar,
