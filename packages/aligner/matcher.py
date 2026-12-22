@@ -42,6 +42,21 @@ _STRUCTURAL = {
 }
 
 
+# The title printed over each of Bhai Gurdas Ji's pauris: "੧੭ : ਗੁਰੂ ਰਾਮਦਾਸ",
+# "ਪਉੜੀ ੨ : ਜਗਤ ਉਤਪੱਤੀ", "ਪਉੜੀ ੧ (ਮੰਗਲਾਚਰਣ)", "ਪੳੜੀ ੨੧ : …" (BaniDB's
+# spelling of one). Its words are the editor's, in no metadata field, so
+# nothing below catches it — and "ਗੁਰੂ ਰਾਮਦਾਸ" matched every singing of that
+# name: pauri 40543 scored 0.83 over a savaiya sung for ten minutes (5474,
+# 0.69) and would have published itself. Without its title it scores 0.53.
+# 911 lines of the Vaaran match and none of them is sung; in the Guru Granth
+# Sahib only three bare "ਪਉੜੀ ੫ ॥", in the Kabit nothing.
+_PAURI_TITLE = re.compile(r"^\s*(?:ਪ[ਉੳ]ੜੀ\s*[੦-੯]+|[੦-੯]+\s*[:(])")
+
+
+def is_pauri_title(text):
+    return bool(_PAURI_TITLE.match(text))
+
+
 def heading_vocab(shabad_info):
     """Folded tokens that mark a caption line, for one shabad."""
     vocab = set(_STRUCTURAL)
@@ -69,7 +84,7 @@ def is_header(text, vocab=None):
     Falls back to the old length heuristic only when no metadata is supplied.
     """
     toks = align.fold(text).split()
-    if not toks:
+    if not toks or is_pauri_title(text):
         return True
     if vocab is not None:
         return all(t in vocab for t in toks)

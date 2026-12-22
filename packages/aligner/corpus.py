@@ -25,6 +25,7 @@ import numpy as np
 from rapidfuzz import fuzz, process
 
 import align
+import matcher
 import runtime
 
 # BaniDB source id -> pages its ang endpoint serves. Sri Guru Granth Sahib, and
@@ -98,7 +99,10 @@ def lines(cache_dir, store=True):
 def _build(data):
     # Sorted by shabad so each shabad's lines are one contiguous block of
     # columns, which is what lets reduceat take the best line per shabad.
-    rows = sorted((sid, align.fold(text)) for sid, text in data)
+    # Less the titles over Bhai Gurdas Ji's pauris, which clear MIN_CHARS and
+    # won votes for singing they only name (matcher.is_pauri_title).
+    rows = sorted((sid, align.fold(text)) for sid, text in data
+                  if not matcher.is_pauri_title(text))
     rows = [(sid, f) for sid, f in rows if len(f) >= MIN_CHARS]
     sids = np.array([sid for sid, _ in rows])
     starts = np.flatnonzero(np.r_[True, sids[1:] != sids[:-1]])
@@ -160,6 +164,10 @@ def chance(blocks, cache_dir):
     global _bg, _ref
     if _bg is None:
         _bg = _background(cache_dir)
+        # Pauri titles and all: REF_N shabads are drawn from these keys, and
+        # leaving the titles out drew others, which took 0.002 off every
+        # score and ended three drafts 28-40 s early. The thresholds were
+        # measured against this draw.
         by = collections.defaultdict(list)
         for sid, text in lines(cache_dir, store=False):
             f = align.fold(text)

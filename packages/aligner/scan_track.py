@@ -9,8 +9,8 @@ itself unless AUTO_PUBLISH is set, and even then only drafts whose verdict
 clears every gate (scan_verdict records it on every draft, set or not).
 
 What a person published is settled. The scan never edits or removes a
-rendition, skips a shabad already tagged on the recording, and suggests
-nothing — draft or pointer — lying mostly inside a published one.
+rendition, skips a part of a shabad already tagged there (already_here), and
+suggests nothing — draft or pointer — lying mostly inside a published one.
 
 Two ways to run it:
 
@@ -42,6 +42,8 @@ Method, measured against prod's published renditions (eval_scan.py):
    merged and the gate applied (confidence, margin, length).
 4. Each draft's edges placed again from lightly smoothed evidence: from the
    first and last strong second inside it, outward while the singing holds.
+   Its start then goes to the shabad's first sung word, which the model is
+   asked for again on the audio around it (onset.py).
 5. Align on the draft's span of the same transcript: its confidence is a
    second, independent gate, and its timings are the draft's lyrics.
 
@@ -60,6 +62,7 @@ from rapidfuzz import fuzz, process
 
 import align
 import corpus
+import onset
 import timing
 from names import titles
 from runtime import MIN_CONFIDENCE, SB, api
@@ -108,6 +111,10 @@ EDGE_SMOOTH, EDGE_FLOOR, EDGE_GAP = 5, 0.60, 10
 # SINGING_REF s before the window — the gap between shabads, not a cut.
 SUNG_MIN_CHARS, SUNG_ONSET, START_LEAD, START_MAX_MOVE = 4, 3.0, 1.5, 20.0
 END_SNAP, PAUSE_DB, PAUSE_SMOOTH, SINGING_REF = (8.0, 4.0), 10.0, 1.0, 15.0
+# That start is then moved START_LEAD s before the first word heard on the audio
+# itself (place_starts). A draft that ended at most NEIGHBOUR_SEC s before is
+# listened for beside it, so its last words are not taken for this one's.
+NEIGHBOUR_SEC = 60
 # Each shortlisted shabad costs one BaniDB fetch; 8 crowded a real shabad off
 # the list on a prod recording whose shortlist was full of routine banis.
 TOP_CANDIDATES = 16
@@ -277,6 +284,40 @@ def place_edges(drafts, short_w, loud=None):
     return out
 
 
+def place_starts(drafts, wav, shabads):
+    """Each draft's start again, START_LEAD s before its first word as heard on
+    the audio (onset.first_word). A draft whose words are not heard near its
+    start keeps it. The draft before may now run past that start: find_drafts
+    ends it there, once it knows this one is a draft."""
+    out = []
+    for k, g in enumerate(drafts):
+        t0, t1, sid = g[:3]
+        # place_edges left it too short to draft, and find_drafts will point at
+        # it. An earlier start must not carry it back over the gate: that
+        # drafted 64 s of another shabad inside a published one.
+        if t1 - t0 < MIN_DRAFT_SEC:
+            out.append(tuple(g))
+            continue
+        prev = out[-1] if out else None
+        near = (prev and prev[2] != sid and t0 - prev[1] < NEIGHBOUR_SEC)
+        found = onset.first_word(wav, t0, shabads[sid],
+                                 shabads[prev[2]] if near else None)
+        if found:
+            first, last = found
+            start = max(first - START_LEAD, 0.0)
+            if last is not None:
+                # No room for the lead-in: halfway between the two words.
+                start = max(start, (last + first) / 2)
+            # Neither this draft nor the one before may drop under the gate for
+            # it, and two parts of one shabad cannot be told apart here.
+            low = 0.0 if not prev else (
+                prev[1] if prev[2] == sid else prev[0] + MIN_DRAFT_SEC)
+            if low <= start <= t1 - MIN_DRAFT_SEC:
+                t0 = start
+        out.append((float(t0), float(t1)) + tuple(g[2:]))
+    return out
+
+
 def verdict(g, align_conf):
     """Would this draft publish itself? Every gate, with margin to spare."""
     t0, t1, _, conf, margin = g
@@ -284,18 +325,34 @@ def verdict(g, align_conf):
             and t1 - t0 >= AUTO_MIN_SEC and align_conf >= AUTO_MIN_ALIGN)
 
 
-def find_drafts(sids, ev, long_w, short_w, shabads, floor=FLOOR, loud=None):
+def find_drafts(sids, ev, long_w, short_w, shabads, floor=FLOOR, loud=None,
+                wav=None):
     """Everything the scan concludes about one recording: [(region, align
     confidence or None, timings)] — a draft carries its align result, a
-    pointer (below either gate) carries None and no timings."""
+    pointer (below either gate) carries None and no timings. `loud` and `wav`,
+    the recording's level and audio, place the edges closer; without them they
+    stay where the transcript put them."""
     regions = merge_regions(regions_from(sids, ev, floor))
     drafts = place_edges(
         refine_edges([g for g in regions if is_draft(g)], sids, ev),
         short_w, loud)
+    if wav:
+        # Like a failed fetch (timing.recording): this needs the model, which a
+        # re-scan of a stored transcript otherwise does not, and a start a few
+        # seconds off is worth more than no drafts at all.
+        try:
+            drafts = place_starts(drafts, wav, shabads)
+        except Exception as e:
+            print(f"  could not place starts on the audio ({e}); they stay",
+                  flush=True)
     out = []
-    for g in drafts:
-        # The gate again, on the edges place_edges placed: a region whose
-        # singing is strong for 20 of its 65 s is not a 60-second draft.
+    # Last to first, so that a draft is cut short only by one that is drafted:
+    # cut beforehand, it lost its last words to a region align then refused.
+    following = float("inf")
+    for g in reversed(drafts):
+        g = (g[0], min(g[1], following)) + tuple(g[2:])
+        # The gate again, on the edges as placed: a region whose singing is
+        # strong for 20 of its 65 s is not a 60-second draft.
         if not is_draft(g):
             out.append((g, None, []))
             continue
@@ -303,8 +360,11 @@ def find_drafts(sids, ev, long_w, short_w, shabads, floor=FLOOR, loud=None):
                                           g[0], g[1])
         # Align is the second gate: a region the scan believes but align,
         # reading the same audio line by line, does not, is a pointer.
-        out.append((g, conf, timings) if conf >= MIN_CONFIDENCE
-                   else (g, None, []))
+        if conf >= MIN_CONFIDENCE:
+            out.append((g, conf, timings))
+            following = g[0]
+        else:
+            out.append((g, None, []))
     # Pointers, minus any a draft's refined edges grew over: that stretch is
     # the draft's shabad after all, and a pointer on it is noise.
     kept = [(g, c, t) for g, c, t in out if c is not None]
@@ -387,15 +447,37 @@ def settled_share(t0, t1, spans):
     return covered / (t1 - t0) if t1 > t0 else 1.0
 
 
+def already_here(t0, t1, spans):
+    """Is [t0, t1] a part of a shabad the recording already has at `spans`?
+
+    Overlapping one, or closer to it than a draft is long: a tagger who cut
+    a tail off meant it, and a re-scan must not offer it back. Further away
+    the shabad has come round again — sung once more after another, or opened
+    with for a minute and sung in full later — and that part has no lyrics
+    unless it gets a rendition of its own. Going by shabad alone dropped it
+    without a draft or a pointer: 83 parts, five hours of singing, on 66 of
+    the 286 recordings scanned in the 40 nights to 22 December 2026, and in
+    27 the part dropped was longer than the one drafted. eval_scan.py could
+    not see it: it scores find_drafts, and this happens after. The nearest of
+    those parts was 85 s away."""
+    return any(t0 < s1 + MIN_DRAFT_SEC and t1 > s0 - MIN_DRAFT_SEC
+               for s0, s1 in spans)
+
+
 def write_drafts(track_id, found, shabads, owner=None):
     rows = api(f"{SB}/renditions?track_id=eq.{track_id}"
                f"&select=shabad_id,status,start_sec,end_sec,source,scan_verdict")
-    # Already here: as people have it, and as the scanner drafted it — a scan
-    # draft a tagger re-linked still records what was suggested, and that
-    # suggestion has had its answer.
-    existing = {r["shabad_id"] for r in rows} | {
-        (r.get("scan_verdict") or {}).get("shabad_id")
-        for r in rows if r.get("source") == "scan"}
+    # Already here, and where: as people have it, and as the scanner drafted it
+    # — a scan draft a tagger re-linked or re-cut still records what was
+    # suggested, and that suggestion has had its answer.
+    existing = {}
+    for r in rows:
+        span = (float(r["start_sec"]), float(r["end_sec"]))
+        existing.setdefault(r["shabad_id"], []).append(span)
+        v = r.get("scan_verdict") or {}
+        if r.get("source") == "scan" and v.get("shabad_id"):
+            existing.setdefault(v["shabad_id"], []).append(
+                (float(v.get("start", span[0])), float(v.get("end", span[1]))))
     # A scan draft a person deleted is a rejection: that shabad is not
     # suggested here again, as a draft or as a pointer
     # (20260930010000_rejected_scan_drafts.sql).
@@ -433,9 +515,12 @@ def write_drafts(track_id, found, shabads, owner=None):
                   f"rejected on this recording")
             continue
         # Before the pointers: a shabad already here, a routine one drafted
-        # before it joined ROUTINE included, needs no listen-here beside it.
-        if sid in existing:
-            print(f"  shabad {sid} already has a rendition here, skipping")
+        # before it joined ROUTINE included, needs no listen-here beside it,
+        # wherever it is. Only a part good enough to draft is worth a second.
+        if sid in existing and (align_conf is None or sid in ROUTINE
+                                or already_here(t0, t1, existing[sid])):
+            print(f"  shabad {sid} already has a rendition here, skipping "
+                  f"{t0:.0f}-{t1:.0f}s")
             continue
         on_claim = settled_share(t0, t1, claimed) >= SETTLED
         if align_conf is None or sid in ROUTINE or on_claim:
@@ -495,7 +580,7 @@ def write_drafts(track_id, found, shabads, owner=None):
             # hides scan drafts from the very tagger who asked for them.
             "created_by": owner,
         }, extra={"Prefer": "return=representation"})
-        existing.add(sid)
+        existing.setdefault(sid, []).append((t0, t1))
         drafted += 1
         print(f'  {"PUBLISHED" if publish else "DRAFT"} {row[0]["id"][:8]}  '
               f'{t0:6.0f}-{t1:6.0f}s  shabad {sid}  conf {conf:.2f}  '
@@ -598,11 +683,11 @@ def scan(track_id, drafts, owner=None):
     shabads = shortlist(long_w)
     n = int(max(w["end"] for w in long_w)) + 1
     sids, ev = evidence(long_w, short_w, shabads, n)
-    # The end snap's audio only when drafts are written: a preview of a
-    # stored transcript should not wait on an hour's download from sgpc.net.
+    # The audio the edges are placed on only when drafts are written: a preview
+    # of a stored transcript should not wait on an hour's download from sgpc.net.
+    wav = timing.recording(track_id, track["url"]) if drafts else None
     found = find_drafts(sids, ev, long_w, short_w, shabads,
-                        loud=timing.loudness(track_id, track["url"]) if drafts
-                        else None)
+                        loud=timing.loudness(wav) if wav else None, wav=wav)
     for (t0, t1, sid, conf, margin), a, _ in found:
         print(f"  {t0:6.0f}-{t1:6.0f}s  shabad {sid}  conf {conf:.2f}  "
               f"margin {margin:+.2f}"
