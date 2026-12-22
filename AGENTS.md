@@ -22,7 +22,8 @@ supabase/          migrations + committed sample seed
 ## Commands
 
 ```bash
-pnpm dev:player | dev:admin                  # :3000 / :3001 (.claude/launch.json has both)
+pnpm dev:player | dev:admin                  # https://kirtan-player.localhost / https://kirtan-admin.localhost (portless)
+                                             # .claude/launch.json runs dev:port instead: :3000 / :3001
 pnpm --filter @kp/mobile ios                 # native build + simulator; then `npx expo start`
 pnpm db:start                                # local Supabase: API :54521, DB :54522, Studio :54523
 pnpm lint && pnpm typecheck && pnpm test     # CI runs these, plus the checks below
