@@ -292,6 +292,12 @@ def place_starts(drafts, wav, shabads):
     out = []
     for k, g in enumerate(drafts):
         t0, t1, sid = g[:3]
+        # place_edges left it too short to draft, and find_drafts will point at
+        # it. An earlier start must not carry it back over the gate: that
+        # drafted 64 s of another shabad inside a published one.
+        if t1 - t0 < MIN_DRAFT_SEC:
+            out.append(tuple(g))
+            continue
         prev = out[-1] if out else None
         near = (prev and prev[2] != sid and t0 - prev[1] < NEIGHBOUR_SEC)
         found = onset.first_word(wav, t0, shabads[sid],
