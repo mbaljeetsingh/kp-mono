@@ -115,6 +115,9 @@ END_SNAP, PAUSE_DB, PAUSE_SMOOTH, SINGING_REF = (8.0, 4.0), 10.0, 1.0, 15.0
 # itself (place_starts). A draft that ended at most NEIGHBOUR_SEC s before is
 # listened for beside it, so its last words are not taken for this one's.
 NEIGHBOUR_SEC = 60
+# An end the shabad is sung past goes to the pause within LAST_WORD_PAUSE s after
+# its last word, or LAST_WORD_TAIL s after it if there is none (place_ends).
+LAST_WORD_TAIL, LAST_WORD_PAUSE = 3.0, (0.5, 7.0)
 # Each shortlisted shabad costs one BaniDB fetch; 8 crowded a real shabad off
 # the list on a prod recording whose shortlist was full of routine banis.
 TOP_CANDIDATES = 16
@@ -271,17 +274,25 @@ def place_edges(drafts, short_w, loud=None):
             # would fail is_draft and drop out as a pointer.
             a = max(t1 - END_SNAP[0], t0 + MIN_DRAFT_SEC)
             b = min(t1 + END_SNAP[1], hi - 1, len(loud) * timing.LOUD_HOP)
-            i, j = int(a / timing.LOUD_HOP), int(b / timing.LOUD_HOP)
-            n = int(PAUSE_SMOOTH / timing.LOUD_HOP)
-            if j - i >= n and i > 0:
-                level = np.convolve(loud[i:j], np.ones(n) / n, "valid")
-                q = int(np.argmin(level))
-                singing = float(np.median(
-                    loud[max(i - int(SINGING_REF / timing.LOUD_HOP), 0):i]))
-                if singing - level[q] >= PAUSE_DB:
-                    t1 = a + (q + n / 2) * timing.LOUD_HOP
+            t1 = pause(loud, a, b) or t1
         out.append((float(t0), float(t1)) + tuple(g[2:]))
     return out
+
+
+def pause(loud, a, b):
+    """The middle of the quietest PAUSE_SMOOTH s between a and b, or None if it
+    is not PAUSE_DB below the singing before a."""
+    i, j = int(a / timing.LOUD_HOP), int(b / timing.LOUD_HOP)
+    n = int(PAUSE_SMOOTH / timing.LOUD_HOP)
+    if j - i < n or i <= 0:
+        return None
+    level = np.convolve(loud[i:j], np.ones(n) / n, "valid")
+    q = int(np.argmin(level))
+    singing = float(np.median(
+        loud[max(i - int(SINGING_REF / timing.LOUD_HOP), 0):i]))
+    if singing - level[q] < PAUSE_DB:
+        return None
+    return a + (q + n / 2) * timing.LOUD_HOP
 
 
 def place_starts(drafts, wav, shabads):
@@ -318,6 +329,35 @@ def place_starts(drafts, wav, shabads):
     return out
 
 
+def place_ends(drafts, wav, shabads, loud=None):
+    """Each draft's end again, but only one the shabad is sung past
+    (onset.last_word): to the pause after its last word, short of the next
+    draft and of the next shabad's first word. Never earlier."""
+    out = []
+    for k, g in enumerate(drafts):
+        t0, t1, sid = g[:3]
+        after = drafts[k + 1] if k + 1 < len(drafts) else None
+        until = after[0] if after else float("inf")
+        # Too short to draft is a pointer still, as in place_starts.
+        if t1 - t0 >= MIN_DRAFT_SEC and t1 < until:
+            near = after and after[2] != sid and until - t1 < NEIGHBOUR_SEC
+            found = onset.last_word(wav, t1, shabads[sid],
+                                    shabads[after[2]] if near else None, until)
+            if found and found[0] > t1:
+                last, following = found
+                if following is not None:
+                    until = min(until, following - START_LEAD)
+                end = None
+                if loud is not None:
+                    end = pause(loud, last + LAST_WORD_PAUSE[0],
+                                min(last + LAST_WORD_PAUSE[1], until,
+                                    len(loud) * timing.LOUD_HOP))
+                    until = min(until, len(loud) * timing.LOUD_HOP)
+                t1 = max(t1, min(end or last + LAST_WORD_TAIL, until))
+        out.append((float(t0), float(t1)) + tuple(g[2:]))
+    return out
+
+
 def verdict(g, align_conf):
     """Would this draft publish itself? Every gate, with margin to spare."""
     t0, t1, _, conf, margin = g
@@ -342,8 +382,9 @@ def find_drafts(sids, ev, long_w, short_w, shabads, floor=FLOOR, loud=None,
         # seconds off is worth more than no drafts at all.
         try:
             drafts = place_starts(drafts, wav, shabads)
+            drafts = place_ends(drafts, wav, shabads, loud)
         except Exception as e:
-            print(f"  could not place starts on the audio ({e}); they stay",
+            print(f"  could not place edges on the audio ({e}); they stay",
                   flush=True)
     out = []
     # Last to first, so that a draft is cut short only by one that is drafted:

@@ -1,4 +1,5 @@
-"""Where a shabad's first word is sung, read off the model's raw output.
+"""Where a shabad's first word is sung, and whether it is still being sung where
+its draft ends, read off the model's raw output.
 
 The transcripts place a word no closer than their window grid, 2 s, and a
 start judged from their text was a median 2.7 s off on the drafts people
@@ -16,6 +17,12 @@ Measured on 58 published scan drafts from 14 recordings outside eval_scan's 45
 (December 2026): starts within 2 s of the published one went from 32 to 48, and
 starts past a word the model heard from 4 to 2. Two newer models, run the same
 way, placed starts no better, so the gain is the method's and not a model's.
+
+Ends stay in the pause place_edges found, except one that cuts the shabad off:
+last_word follows its words on from there. An end placed from the last word
+every time was worse than the pause (within 2 s on 22 of the same 58, against
+34), and pulling in the ends that run on into the music spoiled as many as it
+mended.
 """
 
 import functools
@@ -59,7 +66,10 @@ CHANTS = (
     "ਧੰਨ ਬਾਬਾ ਜ਼ੋਰਾਵਰ ਸਿੰਘ ਜੀ", "ਧੰਨ ਬਾਬਾ ਅਜੀਤ ਸਿੰਘ ਜੀ",
     "ਧੰਨ ਭਾਈ ਜੁਝਾਰ ਸਿੰਘ ਜੀ", "ਧੰਨ ਧੰਨ ਮਾਤਾ ਗੁਜਰ ਕੌਰ ਜੀ",
 )
-NOBODY, OURS, BEFORE, CHANT = -1, 0, 1, 2
+# Words of a shabad this close together are one stretch of singing. Followed
+# across 10 s, one end in 58 ran on past a verse the reviewer had ended on.
+SAME_BREATH = 6.0
+NOBODY, OURS, OTHER, CHANT = -1, 0, 1, 2
 _NEVER = -1e9
 
 
@@ -147,23 +157,56 @@ def _solid(times):
             if sum(abs(u - t) <= SOLID_SEC for u in times) >= SOLID]
 
 
+def _words(wav, t, shabad, other):
+    """When `shabad`'s words are heard around t, when those of the `other`
+    beside it are, and where the clip ends."""
+    lp, a, step = _hear(wav, round(float(t), 2))
+    groups = [(OURS, _lines(shabad)), (CHANT, [_pieces(c) for c in CHANTS])]
+    if other is not None:
+        groups.append((OTHER, _lines(other)))
+    heard = _path(lp, groups)
+    ours, others = (_solid(list(a + step * np.flatnonzero(heard == who)))
+                    for who in (OURS, OTHER))
+    return ours, others, a + step * len(lp)
+
+
 def first_word(wav, t0, shabad, before=None):
     """(first, last): when `shabad`'s first word is sung near t0, and when the
     last word of the one `before` it was, if that was heard first. None when
     the shabad is not heard there: a recording the model hears badly keeps the
     start it had."""
-    ours = _lines(shabad)
-    if not ours:
+    if not _lines(shabad):
         return None
-    lp, a, step = _hear(wav, round(float(t0), 2))
-    groups = [(OURS, ours), (CHANT, [_pieces(c) for c in CHANTS])]
-    if before is not None:
-        groups.append((BEFORE, _lines(before)))
-    heard = _path(lp, groups)
-    sung = [t for t in _solid(list(a + step * np.flatnonzero(heard == OURS)))
-            if t >= t0 - BACK]
+    sung, others, _ = _words(wav, t0, shabad, before)
+    sung = [t for t in sung if t >= t0 - BACK]
     if not sung:
         return None
-    last = [t for t in _solid(list(a + step * np.flatnonzero(heard == BEFORE)))
-            if t < sung[0]]
+    last = [t for t in others if t < sung[0]]
     return float(sung[0]), float(last[-1]) if last else None
+
+
+def last_word(wav, t1, shabad, after=None, until=float("inf")):
+    """(last, next): when the last word is sung of the singing under way at t1,
+    and when the shabad `after` it starts, if that was heard. None when `shabad`
+    is not heard before t1. Never past `until`, the next draft's start; a clip
+    the singing outlasts is followed by another."""
+    if not _lines(shabad):
+        return None
+    last, t = None, t1
+    while True:
+        sung, others, end = _words(wav, t, shabad, after)
+        if last is None:
+            sofar = [u for u in sung if u <= t1 + 1]
+            if not sofar:
+                return None
+            last = sofar[-1]
+        following = next((u for u in others if u > last), None)
+        for u in sung:
+            if (last < u <= last + SAME_BREATH and u < until
+                    and (following is None or u < following)):
+                last = u
+        # Still singing where the clip ran out: on from there, unless that is
+        # where this one was centred.
+        if following is not None or end - last > SAME_BREATH or last <= t + 1:
+            return float(last), None if following is None else float(following)
+        t = last
