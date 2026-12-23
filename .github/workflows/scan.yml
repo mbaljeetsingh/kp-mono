@@ -126,7 +126,7 @@ jobs:
           TRACK_ID: ${{ inputs.track_id }}
           EVENT: ${{ github.event_name }}
           BACKFILL: ${{ inputs.backfill }}
-          AUTO_PUBLISH: "1"
+          AUTO_PUBLISH: '1'
           SB_URL: ${{ secrets.SUPABASE_URL }}/rest/v1
           SB_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       # A draft may publish with its timings already written, which starts no align
