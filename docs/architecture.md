@@ -252,10 +252,10 @@ its two variables — so a cloud build reads them from EAS rather than from a fi
 on purpose: it is public by design and already ships in the web bundle.
 
 **The web apps are Cloudflare Workers with static assets**, one per app:
-`apps/<app>/wrangler.jsonc` (`kirtan-player` on kirtanplayer.com, `kirtan-admin`
-on contribute.kirtanplayer.com, both as custom domains). They moved from
-Netlify in 2026-12; the old kirtanplayer.beejaysoft.com host was retired with
-it, so links shared before 1.0.4 no longer resolve.
+`apps/<app>/wrangler.jsonc` (`kirtan-player` on kirtanplayer.com,
+`kirtan-player-admin` on contribute.kirtanplayer.com, both as custom domains).
+They moved from Netlify in 2026-12; the old kirtanplayer.beejaysoft.com host was
+retired with it, so links shared before 1.0.4 no longer resolve.
 
 - The SPA fallback is `not_found_handling: "single-page-application"`. Real
   files still win — `/privacy/`, `/delete-account/`, `/brand/*`,
