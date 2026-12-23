@@ -8,7 +8,7 @@
 // runs wrangler from this directory.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "kirtan-admin",
+  "name": "kirtan-player-admin",
   "main": "../../packages/api/src/banidb-proxy.ts",
   // No later than the workerd that `wrangler dev` ships, or dev falls back to
   // an older date than production runs.
