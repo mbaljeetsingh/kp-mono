@@ -1,0 +1,182 @@
+# One-off: scan again the recordings whose drafts were waiting when auto-publish
+# was switched on, and publish the strong ones (packages/aligner/refresh_drafts.py,
+# and its section in the README there). Delete this file with the script once the
+# backlog is through.
+#
+# Run by hand, Actions -> refresh-drafts -> Run workflow, one step at a time:
+#   plan     listens to every recording with a strong draft waiting, on 12 runners
+#            at once, a few hours, and lists what would change. Writes nothing to
+#            the project.
+#   publish  writes from the newest plan, publishing at most `count`, in minutes,
+#            and links to what it published. Again for the next batch.
+#   undo     puts back what the publish run `run` wrote.
+name: refresh-drafts
+run-name: 'refresh-drafts: ${{ inputs.step }}'
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: plan writes nothing; publish writes from the newest plan; undo puts a publish run back
+        type: choice
+        options: [plan, publish, undo]
+        default: plan
+      count:
+        description: 'publish: at most this many shabads'
+        required: false
+        default: '50'
+      run:
+        description: "undo: the publish run's number, given in its summary"
+        required: false
+        default: ''
+
+# actions: read is for publish, which fetches the plan another run made.
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  plan:
+    if: ${{ inputs.step == 'plan' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    defaults:
+      run:
+        working-directory: packages/aligner
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: packages/aligner/pyproject.toml
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-karansea-ctc-5fd2e89e
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: uv venv && uv pip install -e .
+      # The deadline stops STARTING recordings: one begun just before it still
+      # has most of an hour, more than the longest needs (scan.yml). The step has
+      # its own limit because a step that runs out has failed, where a job that
+      # does is cancelled, and `report` might not run after that.
+      - run: uv run python refresh_drafts.py plan --shard ${{ matrix.shard }}/12 --out plan --deadline-min 290
+        timeout-minutes: 340
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}/rest/v1
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: shard-${{ matrix.shard }}
+          path: packages/aligner/plan/shard-*.json
+          retention-days: 30
+          # Re-running the jobs that failed makes a second one.
+          overwrite: true
+
+  # Also when a runner failed: the page says what is missing. Not when the run
+  # was cancelled: what is half made would be the newest plan, and publish would
+  # write from it.
+  report:
+    needs: plan
+    if: ${{ !cancelled() && inputs.step == 'plan' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: packages/aligner
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: packages/aligner/pyproject.toml
+      - run: uv venv && uv pip install -e .
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: packages/aligner/plan
+          merge-multiple: true
+      - run: uv run python refresh_drafts.py report plan
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: packages/aligner/plan/plan.json
+          retention-days: 30
+          overwrite: true
+
+  write:
+    if: ${{ inputs.step != 'plan' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # One batch at a time: two would each publish their own `count`. All that
+    # wait are kept, not just the newest: an undo that is dropped leaves its
+    # batch live. A scan may run beside it: the nightly ones take only recordings
+    # with nothing on them.
+    concurrency:
+      group: refresh-drafts
+      cancel-in-progress: false
+      queue: max
+    defaults:
+      run:
+        working-directory: packages/aligner
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: packages/aligner/pyproject.toml
+      - run: uv venv && uv pip install -e .
+      # Only from a run of this workflow someone with write access started on
+      # main: a pull request's run can leave an artifact called plan here too,
+      # and this step writes what it says with the service key. The newest, or
+      # nothing: a request that fails stops the step here, where going on to the
+      # plan before it would publish what a newer one has replaced.
+      - if: ${{ inputs.step == 'publish' }}
+        run: |
+          runs=$(gh run list --workflow refresh-drafts.yml --event workflow_dispatch \
+            --branch main --limit 100 --json databaseId,displayTitle,status \
+            --jq '.[] | select(.displayTitle == "refresh-drafts: plan") | "\(.databaseId):\(.status)"')
+          for run in $runs; do
+            if [ "${run#*:}" != completed ]; then
+              echo "::error::A newer plan is still being made. Wait for it, or cancel it to use the one before."
+              exit 1
+            fi
+            # A run that was cancelled or worked nothing out has none.
+            plans=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${run%:*}/artifacts?name=plan" \
+              --jq '[.artifacts[] | select(.expired | not)] | length')
+            if [ "$plans" != 0 ]; then
+              gh run download "${run%:*}" --name plan --dir plan
+              exit 0
+            fi
+            echo "::warning::Plan run ${run%:*} left nothing to publish from. Looking at the one before it."
+          done
+          echo "::error::There is no plan yet: run plan first."
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: publish
+        if: ${{ inputs.step == 'publish' }}
+        # exec, because Cancel signals the shell alone: publishing would go on
+        # behind the step below.
+        run: exec uv run python refresh_drafts.py publish plan/plan.json --count "$COUNT"
+        timeout-minutes: 45
+        env:
+          COUNT: ${{ inputs.count }}
+          SB_URL: ${{ secrets.SUPABASE_URL }}/rest/v1
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      # However publishing ended: cancelled or out of time, what it put live by
+      # then still has to be listened to.
+      - if: ${{ always() && steps.publish.outcome != 'skipped' }}
+        run: uv run python refresh_drafts.py listen "$GITHUB_RUN_ID"
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}/rest/v1
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      - if: ${{ inputs.step == 'undo' }}
+        run: uv run python refresh_drafts.py undo "$RUN"
+        env:
+          RUN: ${{ inputs.run }}
+          SB_URL: ${{ secrets.SUPABASE_URL }}/rest/v1
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
