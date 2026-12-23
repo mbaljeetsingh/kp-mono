@@ -2175,9 +2175,9 @@ function rowNote(
       // at the median on prod), worth checking by ear.
       'to review · check the edges',
       r.line_timings?.length && 'lyrics timed',
-      // What it would have done had auto-publish been on — shown so a
-      // reviewer can hold the verdict against their own ear. Called a
-      // candidate: "would auto-publish" read as if it were on.
+      // It cleared every auto-publish gate and still waits: drafted before
+      // auto-publish was on, or over something already here. Called a
+      // candidate, since it is not published.
       r.scan_verdict?.auto && 'auto-publish candidate',
     ]
       .filter(Boolean)

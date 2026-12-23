@@ -5,8 +5,8 @@ No shabad_id is given. Confident regions become renditions with status
 each arrives with its line_timings already computed — align runs here, on the
 same transcript, so publishing a scan draft needs no night's wait for lyrics.
 A human reviews the boundaries in the tagger and publishes. Nothing publishes
-itself unless AUTO_PUBLISH is set, and even then only drafts whose verdict
-clears every gate (scan_verdict records it on every draft, set or not).
+itself unless AUTO_PUBLISH is set, as scan.yml does, and even then only drafts
+whose verdict clears every gate (scan_verdict records it on every draft).
 
 What a person published is settled. The scan never edits or removes a
 rendition, skips a part of a shabad already tagged there (already_here), and
@@ -80,7 +80,7 @@ SETTLED = 0.5           # this much inside published renditions: not suggested;
 # most programs, Basant ki Vaar (4234) through its season. The scan finds them
 # right, but taggers rarely make renditions of them: as drafts they only
 # fill Review, and each one deleted would count as a rejection in the
-# auto-publish trial. So they are pointed at, never drafted.
+# auto-publish report. So they are pointed at, never drafted.
 # The short pieces sung around a shabad belong here too, added from prod's
 # first 35 reviewed drafts (October 2026), where they were 8 of 12 rejections,
 # heard right (align up to 0.93) and published nowhere: the pauri "vadee hoo
@@ -121,17 +121,24 @@ TOP_CANDIDATES = 16
 CACHE = timing.CACHE
 
 # Auto-publish verdict. Recorded on every draft (scan_verdict), acted on only
-# with AUTO_PUBLISH=1 — the shadow period compares what it WOULD have
-# published with what people did. Measured on the dense scale over prod's 48
+# with AUTO_PUBLISH=1 (scan.yml since December 2026). Measured on the dense scale over prod's 48
 # published renditions (eval_scan.py, run 36376143405): this band held 50 of
 # the 140 drafts, 26 of them over tagged time, none wrong. The next looser
 # band (0.70 / 0.10 / 120 s / 0.75) had one wrong in 32. 0 of 26 still allows
-# an error rate of up to ~11%, which is what the shadow weeks are for.
+# an error rate of up to ~11%, which is what the shadow weeks were for: of the
+# 48 such drafts people had decided on by December 2026 (scan_draft_outcomes),
+# one was rejected and one re-tagged, a pauri title matched as sung
+# (matcher.is_pauri_title, fixed since). Of the 77 below the band, 38 were
+# rejected.
 AUTO_MIN_CONFIDENCE = 0.72
 AUTO_MIN_MARGIN = 0.12
 AUTO_MIN_SEC = 180
 AUTO_MIN_ALIGN = 0.78
 AUTO_PUBLISH = os.environ.get("AUTO_PUBLISH") == "1"
+# A draft over more than this of anything already on the recording waits for a
+# person, whatever its verdict: two renditions of the same minutes is a choice
+# between them. Neighbours whose edges only touch are not that.
+AUTO_MAX_OVERLAP_SEC = 5
 
 
 def shortlist(long_w, store=True):
@@ -447,6 +454,16 @@ def settled_share(t0, t1, spans):
     return covered / (t1 - t0) if t1 > t0 else 1.0
 
 
+def unreviewed(row):
+    """Did the scan publish this rendition itself, and nobody change it since?
+    Its shabad and edges are then the scan's word, not a person's."""
+    v = row.get("scan_verdict") or {}
+    return bool(v.get("published")) and (
+        row["shabad_id"] == v.get("shabad_id")
+        and float(row["start_sec"]) == v.get("start")
+        and float(row["end_sec"]) == v.get("end"))
+
+
 def already_here(t0, t1, spans):
     """Is [t0, t1] a part of a shabad the recording already has at `spans`?
 
@@ -501,6 +518,7 @@ def write_drafts(track_id, found, shabads, owner=None):
     claimed = [(float(r["start_sec"]), float(r["end_sec"]))
                for r in rows
                if r["status"] != "published" and r.get("source") != "scan"]
+    everyone = [(float(r["start_sec"]), float(r["end_sec"])) for r in rows]
     drafted = 0
     findings = []
     for g, align_conf, timings in found:
@@ -549,7 +567,9 @@ def write_drafts(track_id, found, shabads, owner=None):
         verse = by_id[max(held, key=held.get)] if held else verses[cand[0]]
         name, gurmukhi = titles(verse, sid)
         auto = verdict(g, align_conf)
-        publish = AUTO_PUBLISH and auto
+        clear = (settled_share(t0, t1, everyone) * (t1 - t0)
+                 <= AUTO_MAX_OVERLAP_SEC)
+        publish = AUTO_PUBLISH and auto and clear
         row = api(f"{SB}/renditions", method="POST", body={
             "track_id": track_id,
             "start_sec": round(t0, 2), "end_sec": round(t1, 2),
@@ -578,14 +598,18 @@ def write_drafts(track_id, found, shabads, owner=None):
             # The draft belongs to whoever requested the scan. Without this
             # the renditions SELECT policy (published OR own OR reviewer)
             # hides scan drafts from the very tagger who asked for them.
-            "created_by": owner,
+            # One that publishes itself is nobody's: everyone sees it anyway,
+            # and the trust ladder counts published renditions by created_by
+            # (private.ladder_count), so asking for twenty scans would have
+            # earned `trusted` with nothing reviewed.
+            "created_by": None if publish else owner,
         }, extra={"Prefer": "return=representation"})
         existing.setdefault(sid, []).append((t0, t1))
         drafted += 1
         print(f'  {"PUBLISHED" if publish else "DRAFT"} {row[0]["id"][:8]}  '
               f'{t0:6.0f}-{t1:6.0f}s  shabad {sid}  conf {conf:.2f}  '
               f'align {align_conf:.2f}  {len(timings)} lines timed'
-              f'{"  (would auto-publish)" if auto and not publish else ""}'
+              f'{"  (auto-publish candidate)" if auto and not publish else ""}'
               f'  "{name[:44]}"')
     return drafted, findings
 
