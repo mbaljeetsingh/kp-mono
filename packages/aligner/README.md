@@ -111,8 +111,10 @@ bucket) and reads everything off that one transcript:
    once more and the shabad's lines are matched against its raw output, a frame
    every 0.04 s, beside the previous shabad's lines and the chants sung between
    shabads (`onset.py`). The draft before is trimmed if it ran past that start;
-   a shabad not heard there keeps the start it had. Both need the audio, so a
-   re-scan fetches it again.
+   a shabad not heard there keeps the start it had. The end is listened to the
+   same way, and moved only if the shabad is still being sung there: on to the
+   pause after its last word. All of it needs the audio, so a re-scan fetches it
+   again.
 5. **Align** on the draft's span: its confidence is a second gate (below 0.6
    the region is a pointer), its timings are the draft's `line_timings`.
 
