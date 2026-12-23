@@ -192,49 +192,6 @@ Cost: align's RTF, ~0.24 on a runner — ~9 minutes for a 35-minute duty. On
 prod's published tags (25 renditions, 17 recordings) against the old sparse
 scan: found 0.88 → 0.96, median edge error 19.5 s → 7.2 s.
 
-## Publish the drafts that were waiting before auto-publish
-
-One-off. The scan never edits a rendition, so the drafts written before
-`AUTO_PUBLISH` was on kept their old edges and went on waiting, however strong.
-`refresh_drafts.py` scans those recordings again from their stored transcripts,
-moves each draft nobody has touched to where the scan puts it today, lyrics
-included, and publishes the ones that cleared every gate then and still do. A
-weaker draft on the same recording gets its new edges and goes on waiting.
-
-Actions → refresh-drafts → Run workflow, one step at a time:
-
-1. **plan** listens to every recording with a strong draft waiting, a few hours
-   on 12 runners, and writes nothing. Its summary lists what would publish, and
-   which strong ones would not and why.
-2. **publish**, `count` 50, writes from the newest plan in minutes. Its summary
-   links to the start and the end of each. Listen to them all, and go on, 300 at
-   a time, only if no more than 2 are the wrong shabad. Reload a tag page that
-   was open before it ran: saving there would put the old edges back.
-3. **undo**, with a publish run's number, puts that batch back, except what
-   somebody has changed since, or suggested a change to while it waits. Running
-   publish again would start with the same ones.
-
-Left alone: a draft a person moved, re-tagged or titled, or has a suggestion
-waiting on, or whose "Looks right" a reviewer turned down; a shabad rejected on
-that recording; a recording marked done or gone from sgpc.net; a routine bani;
-one that would move onto something published, or onto a draft a person worked on;
-and one today's scan would not draft again in the same place. The summary lists
-those last ones: some are the wrong shabad, others only heard less clearly, so
-listen before rejecting one. A draft changed between plan and publish is skipped.
-
-A refreshed draft keeps its `created_at`, so the query above does not list it
-among the latest. Its verdict names the run instead:
-
-```sql
-select t.url, r.name, r.start_sec, r.end_sec, r.status
-from renditions r join tracks t on t.id = r.track_id
-where r.scan_verdict ->> 'refreshed' like '<run>-%';
-```
-
-What each run replaced is in the `transcripts` bucket, under `refresh/<run>-…`,
-which is what undo reads. Once the backlog is through, delete the script, its
-workflow and this section, and `refresh/` when no batch will be put back.
-
 ## Title renditions from their anchor line
 
 ```bash
