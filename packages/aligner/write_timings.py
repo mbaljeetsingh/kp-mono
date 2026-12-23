@@ -30,6 +30,7 @@ import argparse
 import time
 
 import timing
+from names import title_line
 from runtime import MIN_CONFIDENCE, SB, api, paged
 
 # The windows, BLEND, FLOOR and SHIFT live in timing.py, shared with
@@ -226,19 +227,15 @@ for i, r in enumerate(todo):
                extra={"Prefer": "return=representation"})
     if rows:
         written += 1
-        # Anchor-drift check (issue #36): the dominant sung line is measured
-        # anyway, and on every verified rendition so far it has agreed with
-        # the human anchor — so a disagreement is worth a line in the log.
-        # A note, never a write: the anchor belongs to whoever listened.
-        held = {}
-        for t in timings:
-            held[t["verse_id"]] = held.get(t["verse_id"], 0) \
-                + t["end"] - t["start"]
-        dominant = max(held, key=held.get) if held else None
+        # Anchor-drift check (issue #36): the line the scan would title this by
+        # agrees with the human anchor about nineteen times in twenty, so a
+        # disagreement is worth a line in the log. A note, never a write: the
+        # anchor belongs to whoever listened.
+        line = title_line(timings, [v["verseId"] for v in shabad[0]])
         mv = r.get("main_verse_id")
-        if mv is not None and dominant is not None and mv != dominant:
-            print(f"  note: main_verse_id {mv} is not the most-sung line "
-                  f"({dominant}, {held[dominant]:.0f}s) — worth an ear check")
+        if mv is not None and line is not None and mv != line:
+            print(f"  note: main_verse_id {mv} is not the line the scan would "
+                  f"title it by ({line}) — worth an ear check")
         print("  written\n")
         continue
 

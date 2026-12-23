@@ -64,7 +64,7 @@ import align
 import corpus
 import onset
 import timing
-from names import titles
+from names import title_line, titles
 from runtime import MIN_CONFIDENCE, SB, api
 
 FLOOR = 0.60            # per-second evidence a shabad needs to hold a region
@@ -596,16 +596,11 @@ def write_drafts(track_id, found, shabads, owner=None):
                              "confidence": round(conf, 2),
                              "margin": round(margin, 2)})
             continue
-        # Anchor = the line the audio dwells on longest. The dominant line
-        # agreed with the tagger's hand-picked main_verse_id on every
-        # correctly-tagged rendition, so it is what a listener knows this
-        # rendition by — which is exactly what the name is for.
-        held = {}
-        for t in timings:
-            held[t["verse_id"]] = held.get(t["verse_id"], 0) \
-                + t["end"] - t["start"]
+        # Anchor = the line the ragi keeps coming back to: what a listener
+        # knows this rendition by, which is exactly what the name is for.
         by_id = {v["verseId"]: v for v in verses}
-        verse = by_id[max(held, key=held.get)] if held else verses[cand[0]]
+        anchor = title_line(timings, list(by_id))
+        verse = verses[cand[0]] if anchor is None else by_id[anchor]
         name, gurmukhi = titles(verse, sid)
         auto = verdict(g, align_conf)
         clear = (settled_share(t0, t1, everyone) * (t1 - t0)
