@@ -433,7 +433,8 @@ def clock(span):
 
 
 def cell(text):
-    return str(text or "").replace("|", "/")
+    """`text` on one line, for a table and a log that both go by lines."""
+    return " ".join(str(text or "").replace("|", "/").split())
 
 
 def tag_page(k, track):
@@ -621,7 +622,7 @@ def write_recording(k, ready, waits, rows, mark):
               flush=True)
 
 
-def written(run, columns="status"):
+def written(run, columns="name"):
     """The rows publish run `run` wrote, all its attempts together, or every
     run's for "*". With the ones it stopped halfway through, marked unfinished."""
     return patiently(lambda: paged(
@@ -636,8 +637,9 @@ def publish(path, count):
     print(f"run {mark}: at most {count} published, from the plan made "
           f"{got['made']}\n")
     # "Re-run jobs" finishes a batch and does not start another: what the
-    # attempts before this one published is part of its count.
-    room = count - sum(r["status"] == "published"
+    # attempts before this one published is part of its count, taken down since
+    # or not.
+    room = count - sum(bool(r["scan_verdict"].get("published"))
                        for r in written(mark.rsplit("-", 1)[0]))
     failed, skipped, held = {}, collections.Counter(), []
     in_a_row, left = 0, []
@@ -715,7 +717,9 @@ def listen(run):
     done = [r for r in written(run, "name,status,start_sec,end_sec,"
                                     "tracks(artist_dir,date)")
             if not unfinished(r)]
-    out = [r for r in done if r["status"] == "published"]
+    # By the verdict too: one it left waiting may have been published by a person.
+    out = [r for r in done if r["status"] == "published"
+           and r["scan_verdict"].get("published")]
     say(f"## Published {len(out)} shabads",
         f"{len(done) - len(out)} other drafts got new edges and go on waiting.",
         "")
@@ -760,6 +764,8 @@ def put_back(run, k, closed):
                 closed[r["id"]] = [
                     f"- [{cell(r['name'])}]({WORKBENCH}/{k}): "
                     f"{cell(x['name'])}, {clock(place(x))}" for x in suggested]
+                # In the log at once: a run that is cancelled has no summary.
+                print("  waiting in Review:", *closed[r["id"]], flush=True)
             if write(r, v["refreshed"],
                      {**{c: old[c] for c in ("start_sec", "end_sec", "status",
                                              "scan_verdict")},
