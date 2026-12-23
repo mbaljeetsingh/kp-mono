@@ -111,21 +111,37 @@ bucket) and reads everything off that one transcript:
    once more and the shabad's lines are matched against its raw output, a frame
    every 0.04 s, beside the previous shabad's lines and the chants sung between
    shabads (`onset.py`). The draft before is trimmed if it ran past that start;
-   a shabad not heard there keeps the start it had. Both need the audio, so a
-   re-scan fetches it again.
+   a shabad not heard there keeps the start it had. The end is listened to the
+   same way, and moved only if the shabad is still being sung there: on to the
+   pause after its last word. All of it needs the audio, so a re-scan fetches it
+   again.
 5. **Align** on the draft's span: its confidence is a second gate (below 0.6
    the region is a pointer), its timings are the draft's `line_timings`.
 
 Drafts are renditions with `status = 'shabad_linked'`, `source = 'scan'`,
 lyrics timed, titled in roman and Gurmukhi from the line sung longest
 (`names.py`, as the workbench titles one), owned by whoever requested
-the scan, and a `scan_verdict` saying whether it would have published itself
-(`AUTO_PUBLISH=1` acts on that; nothing sets it). Invisible to the player until
-a human reviews the edges and publishes — no night's wait for lyrics after.
+the scan, and a `scan_verdict` saying whether it cleared every auto-publish gate
+(`AUTO_*` in `scan_track.py`). Invisible to the player until a human reviews the
+edges and publishes — no night's wait for lyrics after.
+
+With `AUTO_PUBLISH=1`, which `scan.yml` sets and `pnpm pipeline` does not, a draft
+that cleared them publishes itself, unless it lies over more than 5 s of anything
+already on the recording. It is then owned by nobody: the trust ladder counts
+published renditions by owner. Unpublish or delete a wrong one in the workbench;
+to see the latest:
+
+```sql
+select r.created_at, t.url, r.name, r.start_sec, r.end_sec
+from renditions r join tracks t on t.id = r.track_id
+where r.status = 'published' and (r.scan_verdict ->> 'published')::boolean
+order by r.created_at desc limit 50;
+```
+
 Deleting a scan draft is a rejection: a trigger writes it to
 `scan_rejections` (the drafted shabad, span, status, verdict, who), and the scan
 never suggests that shabad on the recording again. To restore one, delete its
-row there in the SQL editor. The auto-publish trial reads rejections beside the
+row there in the SQL editor. The auto-publish report reads rejections beside the
 drafts still standing, in `scan_draft_outcomes`:
 
 ```sql
@@ -135,8 +151,9 @@ select auto, outcome, count(*) as drafts,
 from scan_draft_outcomes group by auto, outcome order by auto desc, outcome;
 ```
 
-`auto` = the draft cleared every auto-publish gate; the trial asks how often
-those end anywhere but `published as drafted`. A draft from before the scanner
+`auto` = the draft cleared every auto-publish gate; the question is how often
+those end anywhere but `published as drafted` or, untouched since the scan
+published it, `published by the scanner`. A draft from before the scanner
 recorded its drafted shabad, edited before this was added, reads `published,
 shabad unknown`: whether it was re-tagged is lost.
 
@@ -154,7 +171,7 @@ Routine banis — So Dar, the Pavan Guru salok, Anand Sahib, Basant ki Vaar,
 and the short saloks and pauris sung around a shabad that reviewers kept
 deleting — are pointed at, never drafted (`ROUTINE`, in `write_drafts` too):
 sung in nearly every program, they are rarely made renditions of, and a draft
-deleted would count as a rejection in the auto-publish trial.
+deleted would count as a rejection in the auto-publish report.
 Queue mode consumes `scan_requests` oldest first, re-reading it after each
 track so one run drains it, and stamps `done_at` even when nothing cleared the
 gate. Each request it takes gets `started_at` and its run's `run_url`, and a
@@ -229,7 +246,9 @@ published shabad, name a different one, or land where nothing is tagged, how
 far their edges sit from the human's, and how the auto-publish bands do. Read-only by
 construction — GETs only, transcripts and the corpus kept on local disk — so it
 is safe to point at prod, which has far more published tags than a local
-stack. `--exclude-shabad 3590` drops the known mistag from the truth.
+stack. `--exclude-shabad 3590` drops the known mistag from the truth. A rendition
+the scan published itself and nobody has changed is no truth to score it against,
+and is left out.
 
 With no key at all, export the truth from the SQL editor and pass `--truth
 truth.json` (`SB_KEY=x` still has to be set; the transcript store just misses):
@@ -242,6 +261,11 @@ select json_agg(t) from (
   from renditions r join tracks tr on tr.id = r.track_id
   where r.status = 'published' and r.shabad_id is not null
     and tr.missing_since is null
+    -- Published by the scan and untouched since: its own answer, not a person's.
+    and not (coalesce((r.scan_verdict ->> 'published')::boolean, false)
+             and r.shabad_id = (r.scan_verdict ->> 'shabad_id')::int
+             and r.start_sec = (r.scan_verdict ->> 'start')::numeric
+             and r.end_sec = (r.scan_verdict ->> 'end')::numeric)
   group by tr.id
 ) t;
 ```

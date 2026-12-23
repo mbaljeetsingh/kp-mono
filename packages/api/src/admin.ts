@@ -65,9 +65,10 @@ export const renditionSchema = z.object({
   /** A scan draft arrives with its lyrics timed; only whether it has them matters here. */
   line_timings: z.array(z.unknown()).nullish(),
   /**
-   * What the scanner concluded about a draft it wrote. `auto` = it would have
-   * published itself had AUTO_PUBLISH been on — shown so a reviewer can judge
-   * that verdict against their own ear before anything is ever switched on.
+   * What the scanner concluded about a draft it wrote. `auto` = it cleared
+   * every auto-publish gate; `published` = it did publish itself. A draft still
+   * waiting with `auto` is from before AUTO_PUBLISH was on, or overlaps
+   * something already on the recording.
    */
   scan_verdict: z
     .object({

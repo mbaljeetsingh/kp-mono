@@ -1,6 +1,8 @@
 """Measure the scan against what people published.
 
-Ground truth is every published rendition: its shabad and its boundaries. For
+Ground truth is every rendition a person published: its shabad and its
+boundaries. One the scan published itself, untouched since, is the scan's own
+answer and is left out (scan_track.unreviewed). For
 each track with one, the scan runs exactly as scan_track.py runs it — dense
 transcript, shortlist, per-second evidence, regions, edges, align — and the
 result is judged against the tags:
@@ -73,8 +75,10 @@ def truth():
                 for t in json.load(open(args.truth))}
     spans = collections.defaultdict(list)
     for r in paged(f"{SB}/renditions?status=eq.published&shabad_id=not.is.null"
-                   f"&select=track_id,shabad_id,start_sec,end_sec&order=id"):
-        if r["shabad_id"] in args.exclude_shabad:
+                   f"&select=track_id,shabad_id,start_sec,end_sec,scan_verdict"
+                   f"&order=id"):
+        if (r["shabad_id"] in args.exclude_shabad
+                or scan_track.unreviewed(r)):
             continue
         spans[r["track_id"]].append(
             (float(r["start_sec"]), float(r["end_sec"]), r["shabad_id"]))

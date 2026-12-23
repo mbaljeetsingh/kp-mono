@@ -18,14 +18,15 @@
 # Then the nightly run scans up to eight recordings nobody asked for (#41):
 # ragi-wise, untagged, the crawl's new ones first, then the backlog. Runner
 # minutes are free on a public repo; what the count rations is a reviewer's
-# attention, since every draft waits in Review for someone. Three a night
+# attention, since most drafts wait in Review for someone. Three a night
 # would take decades over the archive; eight still fits the 120-minute
-# deadline below, and fanning out across runners waits for auto-publish (#43).
+# deadline below; fanning out across runners is #43.
 #
 # Drafts land as status=shabad_linked / source=scan — invisible to the player
-# until a human reviews the boundaries and publishes. This job never publishes:
-# AUTO_PUBLISH is not set here, so every draft's scan_verdict says whether it
-# WOULD have published itself, and nothing more.
+# until a human reviews the boundaries and publishes. Except the strongest, about
+# a third, which this job publishes itself: AUTO_PUBLISH is set on the scan step
+# (the gates are AUTO_* in scan_track.py). To stop that, remove it there; what is
+# already published stays.
 name: scan
 on:
   schedule:
@@ -125,6 +126,7 @@ jobs:
           TRACK_ID: ${{ inputs.track_id }}
           EVENT: ${{ github.event_name }}
           BACKFILL: ${{ inputs.backfill }}
+          AUTO_PUBLISH: '1'
           SB_URL: ${{ secrets.SUPABASE_URL }}/rest/v1
           SB_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       # A draft may publish with its timings already written, which starts no align

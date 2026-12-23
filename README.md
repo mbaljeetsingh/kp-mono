@@ -117,9 +117,9 @@ pnpm pipeline
 
 which is `pnpm scan && pnpm align` against the local stack, keys filled in the
 same way the seed scripts do it. Publishing is the only human step in the loop:
-nothing a machine wrote reaches a listener without someone reviewing the
-boundaries in the workbench and pressing publish, and nothing gets lyrics
-until it is published.
+someone reviews the boundaries in the workbench and presses publish. On the
+deployed project the scan's strongest drafts skip that step and publish
+themselves (`AUTO_PUBLISH` in `.github/workflows/scan.yml`).
 
 Nothing about the crawl is committed — `packages/crawler/out` is gitignored, and
 the seeders write to whatever `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` point

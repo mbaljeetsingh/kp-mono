@@ -111,7 +111,7 @@ archive. Neither is a binding constraint. **Human review time is the real cost d
 | --------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | SGPC restructures or blocks access      | Severe — catalog breaks                       | Crawler fails loudly on unknown markup; keep last-good index; segments keyed to content identity, not URLs, so tags survive a reorg                |
 | Tagging never reaches critical mass     | High — the differentiator doesn't materialise | Ship the untagged catalog first so the product is useful at zero coverage; auto-seed with puratan; demand-driven tagging from zero-result searches |
-| Silent mis-tagging corrupts the catalog | High — erodes trust invisibly                 | Nothing publishes without review; agreement between independent signals, not self-reported confidence; bias toward the review queue                |
+| Silent mis-tagging corrupts the catalog | High — erodes trust invisibly                 | Only the scan's strongest drafts skip review; agreement between independent signals, not self-reported confidence; bias toward the review queue    |
 | SGPC objects to the project             | Moderate                                      | No rehosting; attribution; proactive contact                                                                                                       |
 | Owner is the only contributor           | Moderate                                      | Contributor roles from day one; trust ladder rather than manual permissioning                                                                      |
 

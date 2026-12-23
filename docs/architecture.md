@@ -180,8 +180,10 @@ what the proposal changed, and goes stale rather than overwrite a field
 someone else changed since. Trusted
 publishes a nightly draft it fixed straight away, as it publishes its own work,
 but only a real fix (below); its "looks right", a nudge or a raag still goes
-past a reviewer, because publishing the scanner's output essentially unchanged
-is the auto-publish this project has not switched on. The scan only ever adds
+past a reviewer: the scan publishes its strongest drafts itself (`AUTO_PUBLISH`
+in `scan.yml`), so one still waiting is one it was not sure enough of, or one
+from before that was on. One it published belongs to nobody, or asking for
+twenty scans would have climbed the ladder. The scan only ever adds
 drafts (`write_drafts`), so a rescan cannot take a waiting fix with it.
 
 Credit is decided once, at approval, from what the proposer sent: an edge moved
