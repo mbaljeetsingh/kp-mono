@@ -48,9 +48,10 @@ What is shared instead is the _vocabulary_. `packages/ui` and
 variables in `packages/tokens`, so `bg-primary` means one colour in a Vite build
 and in Metro. A component has a twin on the other side rather than a translation.
 
-The duplication that remains is about four components — ArtTile, ShabadRow,
-QueueList and the shabad search — against roughly four thousand lines of logic
-that genuinely are shared. That ratio is the whole argument for this shape.
+The duplication that remains is components: ArtTile, ShabadRow, QueueList, the
+shabad search, Home's shelves and Quick listen are each drawn twice, against
+nearly eight thousand lines of logic that genuinely are shared. That ratio is
+the whole argument for this shape.
 
 Everything else goes in `packages/`. The rule: **if it does not render, it does
 not belong in an app.**
@@ -128,6 +129,46 @@ a custom tab bar. `NativeTabs.BottomAccessory` is the slot iOS 26 puts above the
 tab bar for exactly this, so the workaround became the platform's own answer.
 Five tabs, because iOS hides the sixth onward behind "More"; playlists moved out
 of the group and are reached from Saved.
+
+**Home is one list, drawn twice.** `HOME_SECTIONS` in `@kp/core` says which
+sections Home has and in what order, `HOME_COPY` what they are called, and the
+rules for when one is worth showing sit beside them (`home.ts`). Each app maps a
+section to its own component, so a new shelf that only one app knows about fails
+that app's typecheck rather than letting the two drift. Popular is not on it:
+the most played shabad had 21 plays when this was decided (December 2026), so
+the shelf ranked very little. It is still a sort under "See all".
+
+**"New" is when it went live.** `renditions.published_at` is stamped by a trigger
+the first time a row is published and never again. `created_at` is when it was
+drafted, and on 23 December 2026 1,543 drafts from October and November were
+published in an afternoon: "Recently added" listed them below everything drafted
+since. The shelf holds one shabad per ragi (`new_shabads`), because recordings
+are tagged a ragi's set at a time, and its heading takes the first of your last
+visit, today and this week that has anything to say. The last visit is kept on
+the device, like recent plays before an account.
+
+**Quick listen plays excerpts, and an excerpt is not a play.** One line each from
+ten ragis, then it stops and lists them. An excerpt is the same `Playable` with
+nearer edges, and `full` for where the shabad really starts and ends, so
+stopping, seeking and progress need no second path. Hearing a line must not count
+as a play, land in Recently played, leave a resume position or repeat, and each
+of those asks for `full` where it is decided. It has an end on purpose. A feed of
+lines that never stopped would get people through Gurbani, not to it.
+
+**Both scripts, and no language menu.** A row shows the Gurmukhi line and the
+English title, which left the menu at the top of every page nothing to choose
+but the letters to search with. That is the ਅ button in the search box now,
+stored under the menu's old key, so whoever picked ਪੰਜਾਬੀ still searches in
+Gurmukhi. Where only one line fits, the small player and the lock screen, it is
+the English title, beside a tile lettered in Gurmukhi (the web's lock screen has
+the ragi's photo).
+
+**No browsing by raag yet; time of day instead.** BaniDB has the raag a shabad is
+written in, and ragis often sing it in another, so a shelf by it would be wrong
+about what you hear. `renditions.raag` is the raag it was sung in, marked by ear
+in the workbench, and almost no row has one. When enough do, it belongs after
+"Sung at this hour" in `HOME_SECTIONS`. The hour is already a fact about the
+recording: the archive names each one's slot (`shabads.sung_sec`).
 
 **Reanimated needs a Babel config.** NativeWind v5 needs no preset — styling runs
 through Metro — so this app had no `babel.config.js` at all, and Reanimated was

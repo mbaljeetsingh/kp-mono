@@ -13,7 +13,10 @@
  * function. This file decides nothing; it carries decisions out.
  */
 import {
+  excerpt,
   hasReachedEnd,
+  inFull,
+  isExcerpt,
   onEnded,
   onNext,
   onPrevious,
@@ -50,6 +53,17 @@ const STARTING_TIMEOUT_MS = 15_000;
 declare function setTimeout(callback: () => void, ms: number): unknown;
 declare function clearTimeout(id: unknown): void;
 
+/**
+ * A Quick listen, for the page that shows it: what has been heard, which is its
+ * closing list, and whether it has stopped. The lines themselves are the queue
+ * while it runs.
+ */
+export interface QuickListen {
+  /** The shabads whose lines have played, whole, in the order they were heard. */
+  heard: readonly Playable[];
+  done: boolean;
+}
+
 export interface PlayerState {
   current: Playable | null;
   items: Playable[];
@@ -67,6 +81,8 @@ export interface PlayerState {
   recentIds: readonly string[];
   /** Storage has been read, so `recentIds` is the whole list and not just this session's. */
   recentReady: boolean;
+  /** The Quick listen on screen, running or finished. Null when there is none. */
+  quick: QuickListen | null;
 
   attach(driver: AudioDriver): void;
   hydrate(): Promise<void>;
@@ -102,8 +118,26 @@ export interface PlayerState {
   toggleShuffle(): void;
   /** The whole recent list, as an account's sync settled it. */
   setRecent(ids: readonly string[]): void;
-  /** Re-announce what is playing, for a title shown in another script now. */
-  retitle(): void;
+  /**
+   * Play the first line of each of these, one after another, then stop. A shabad
+   * with no line to play is left out. See @kp/core's quick-listen.ts.
+   */
+  quickListen(shabads: readonly Playable[]): void;
+  /** Carry on with the shabad whose line is playing, from the same moment. */
+  playInFull(): void;
+  /**
+   * The page closed. A line still playing stops, and its shabad stays loaded whole,
+   * from the beginning: nothing outside that page should have to know what a line is.
+   */
+  leaveQuickListen(): void;
+  /** Tell the lock screen again what is playing, now its artwork has been drawn. */
+  reannounce(): void;
+  /**
+   * For a press that has to fetch what it plays. Taken at the press and asked once
+   * the answer is in: false says the listener has put something on since, or pressed
+   * for something else, and the last press is the one that counts.
+   */
+  ask(): () => boolean;
 }
 
 export interface PlayerStoreOptions {
@@ -118,13 +152,6 @@ export interface PlayerStoreOptions {
    */
   artworkUrl?: (item: Playable) => string | undefined;
   /**
-   * What the operating system calls an item: its title in the script the
-   * listener chose (#77). A function for the same reason as `artworkUrl` —
-   * the choice is the app's, kept where the app keeps it. Omitted, the roman
-   * title, which is what the lock screen showed before there was a choice.
-   */
-  titleOf?: (item: Playable) => string;
-  /**
    * Whether this item can start at all, right now. Asked here because so many
    * things start one: a row, Next, the lock screen's buttons, a segment running
    * out. A phone with no connection can only play what it has downloaded, and
@@ -136,7 +163,6 @@ export interface PlayerStoreOptions {
 export function createPlayerStore({
   storage,
   artworkUrl,
-  titleOf,
   canPlay = () => true,
 }: PlayerStoreOptions) {
   let driver: AudioDriver | null = null;
@@ -144,15 +170,22 @@ export function createPlayerStore({
   // Until storage has been read, writing the recent list would replace what is
   // saved with the one play this session knows about. Hydrate writes it instead.
   let recentRead = false;
+  // What the listener asked for last, by number. See `ask`.
+  let asked = 0;
 
   return createStore<PlayerState>()((set, get) => {
     function queueState(): QueueState {
       const s = get();
-      return { items: s.items, index: s.index, repeat: s.repeat };
+      // A repeat left on belongs to listening: ten lines, and it stops.
+      const repeat = isExcerpt(s.current) ? 'off' : s.repeat;
+      return { items: s.items, index: s.index, repeat };
     }
 
     function persistQueue() {
       const s = get();
+      // Not a Quick listen: after a reload the queue from before it comes back,
+      // rather than ten lines with no page around them.
+      if (isExcerpt(s.current)) return;
       // Timings are dropped rather than carried: a persisted copy never
       // refreshes, so it would pin whatever the aligner had produced at queue
       // time — forever, across re-alignments.
@@ -166,7 +199,7 @@ export function createPlayerStore({
     /** What the operating system should show while this item plays. */
     function nowPlaying(item: Playable): NowPlaying {
       return {
-        title: titleOf?.(item) ?? item.title,
+        title: item.title,
         artist: item.subtitle ?? item.artist,
         artworkUrl: artworkUrl?.(item),
         isLive: item.isLive,
@@ -174,6 +207,7 @@ export function createPlayerStore({
           item.startSec != null && item.endSec != null
             ? { start: item.startSec, end: item.endSec }
             : undefined,
+        whole: item.full && { start: item.full.startSec, end: item.full.endSec },
       };
     }
 
@@ -189,21 +223,72 @@ export function createPlayerStore({
       set({ starting: id });
     }
 
-    /** Load an item and start it. The one place `driver.load` is called. */
-    function start(item: Playable, index: number) {
-      if (!canPlay(item)) return;
+    /** It is being listened to from here on, which is what Recently played lists. */
+    function remember(item: Playable) {
       const recentIds = withRecent(get().recentIds, item);
+      set({ recentIds });
+      if (recentRead) void storage.setItem(RECENT_KEY, JSON.stringify(recentIds));
+    }
+
+    /** One more line heard. Going back to one does not hear it twice. */
+    function withLine(quick: QuickListen, line: Playable): QuickListen {
+      if (quick.heard.some(({ id }) => id === line.id)) return quick;
+      return { ...quick, heard: [...quick.heard, inFull(line)] };
+    }
+
+    /**
+     * Load an item and start it. `ended` says the one before it ran out: the queue
+     * moving on by itself is not the listener changing their mind (see `ask`).
+     */
+    function start(item: Playable, index: number, ended = false) {
+      if (!canPlay(item)) return;
+      if (!ended) asked++;
+      const { quick } = get();
       markStarting(item.id);
       set({
         current: item,
         index,
         position: startPositionFor(item, resume[item.id]),
-        recentIds,
+        // Its closing list stays while its rows are played from; one still
+        // running is over the moment anything else starts.
+        quick: !quick || quick.done ? quick : isExcerpt(item) ? withLine(quick, item) : null,
       });
-      if (recentRead) void storage.setItem(RECENT_KEY, JSON.stringify(recentIds));
+      remember(item);
       driver?.load(item.url, startPositionFor(item, resume[item.id]), nowPlaying(item));
       driver?.play();
       persistQueue();
+    }
+
+    /** Load an item as the whole queue at `at` (file seconds), and leave it there. */
+    function park(item: Playable, at: number, quick: QuickListen | null) {
+      // Paused first: a new src on a playing element is not guaranteed to
+      // stop it, and a cue must never start sound by itself.
+      driver?.pause();
+      set({
+        items: [item],
+        index: 0,
+        shuffleOrder: null,
+        current: item,
+        position: at,
+        playing: false,
+        starting: null,
+        quick,
+      });
+      driver?.load(item.url, at, nowPlaying(item));
+      persistQueue();
+    }
+
+    /** Stop, with nothing following. */
+    function stop() {
+      const { current, quick } = get();
+      if (!current?.full) {
+        driver?.pause();
+        set({ playing: false, starting: null });
+        return;
+      }
+      // A line is over, and a Quick listen with it. Its shabad has not been
+      // listened to, so what waits is the whole of it, from the beginning.
+      park(inFull(current), current.full.startSec, quick && { ...quick, done: true });
     }
 
     /**
@@ -221,14 +306,11 @@ export function createPlayerStore({
           // round to what is playing.
           for (let i = advance.index; s.items[i]; i += step) {
             if (canPlay(s.items[i]!)) {
-              start(s.items[i]!, i);
+              start(s.items[i]!, i, ended);
               return;
             }
           }
-          if (ended) {
-            driver?.pause();
-            set({ playing: false });
-          }
+          if (ended) stop();
           return;
         }
         case 'restart': {
@@ -241,8 +323,7 @@ export function createPlayerStore({
           return;
         }
         case 'stop':
-          driver?.pause();
-          set({ playing: false });
+          stop();
           return;
         case 'none':
           return;
@@ -261,6 +342,7 @@ export function createPlayerStore({
       starting: null,
       recentIds: [],
       recentReady: false,
+      quick: null,
 
       attach(next) {
         driver = next;
@@ -363,20 +445,8 @@ export function createPlayerStore({
       },
 
       cue(item, at) {
-        // Paused first: a new src on a playing element is not guaranteed to
-        // stop it, and a cue must never start sound by itself.
-        driver?.pause();
-        set({
-          items: [item],
-          index: 0,
-          shuffleOrder: null,
-          current: item,
-          position: at,
-          playing: false,
-          starting: null,
-        });
-        driver?.load(item.url, at, nowPlaying(item));
-        persistQueue();
+        asked++;
+        park(item, at, null);
       },
 
       playList(items, index) {
@@ -398,7 +468,8 @@ export function createPlayerStore({
       swapCurrent(item) {
         if (!canPlay(item)) return;
         const s = get();
-        if (s.index < 0 || !s.items[s.index]) {
+        // Among the lines of a Quick listen there is no place of its own to take.
+        if (s.index < 0 || !s.items[s.index] || isExcerpt(s.current)) {
           get().play(item);
           return;
         }
@@ -434,11 +505,15 @@ export function createPlayerStore({
         if (!canPlay(s.current)) return;
         // A broadcast resumes where it is now, not where it was paused: playing
         // the old source picks up minutes behind, or not at all once the server
-        // has dropped the connection.
-        if (s.current.isLive) {
+        // has dropped the connection. And a shabad that has run out starts over:
+        // resumed past its own end, it was stopped again at the next tick.
+        if (s.current.isLive || hasReachedEnd(s.current, s.position)) {
           start(s.current, s.index);
           return;
         }
+        asked++;
+        // A shared link, or what a Quick listen ended on, is first played here.
+        remember(s.current);
         // A restored or cued file may still be settling, so this can wait too.
         markStarting(s.current.id);
         driver?.play();
@@ -484,6 +559,8 @@ export function createPlayerStore({
       },
 
       cycleRepeat() {
+        // A line has no button for it, and the R key would have changed it unseen.
+        if (isExcerpt(get().current)) return;
         const repeat = nextRepeatMode(get().repeat);
         set({ repeat });
         void storage.setItem(REPEAT_KEY, repeat);
@@ -492,7 +569,8 @@ export function createPlayerStore({
       toggleShuffle() {
         const s = get();
         // A broadcast is not in any order, and it keeps the queue for afterwards.
-        if (s.current?.isLive) return;
+        // Quick listen's lines came at random.
+        if (s.current?.isLive || isExcerpt(s.current)) return;
         if (s.shuffleOrder) {
           set({ ...unshuffledQueue(s.items, s.index, s.shuffleOrder), shuffleOrder: null });
         } else {
@@ -510,14 +588,58 @@ export function createPlayerStore({
         void storage.setItem(RECENT_KEY, JSON.stringify(ids));
       },
 
+      quickListen(shabads) {
+        const lines = shabads.flatMap((item) => excerpt(item) ?? []);
+        const first = lines[0];
+        if (!first || !canPlay(first)) return;
+        set({
+          items: lines,
+          shuffleOrder: null,
+          quick: { heard: [], done: false },
+        });
+        start(first, 0);
+      },
+
+      playInFull() {
+        const { current, quick, playing } = get();
+        if (!current?.full) return;
+        asked++;
+        // Nothing is loaded for it: the file is the same one and only the edges
+        // move, which the lock screen has to be told.
+        const item = inFull(current);
+        set({
+          current: item,
+          items: [item],
+          index: 0,
+          shuffleOrder: null,
+          quick: quick && { ...quick, done: true },
+        });
+        driver?.announce?.(nowPlaying(item));
+        persistQueue();
+        remember(item);
+        if (playing) return;
+        markStarting(item.id);
+        driver?.play();
+      },
+
+      leaveQuickListen() {
+        // By now it may be a shabad from the closing list, or one played in full.
+        if (isExcerpt(get().current)) stop();
+        set({ quick: null });
+      },
+
       /*
-       * The lock screen learns a title when an item loads, so a listener who
-       * switches script mid-shabad would see the old one until the next. This
-       * tells it again, without touching the audio.
+       * An item's artwork may be drawn only after it has loaded (the phone's
+       * tiles are), and the lock screen would go without until the next.
        */
-      retitle() {
+      reannounce() {
         const { current } = get();
         if (current) driver?.announce?.(nowPlaying(current));
+      },
+
+      ask() {
+        const mine = ++asked;
+        return () => mine === asked;
       },
     };
   });

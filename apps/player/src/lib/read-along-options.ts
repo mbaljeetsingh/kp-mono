@@ -1,7 +1,7 @@
 /**
  * How this listener likes the read-along set, remembered on this device.
  *
- * In localStorage for the reason title-script.ts is: listening needs no account,
+ * In localStorage for the reason search-script.ts is: listening needs no account,
  * and the choice belongs to whoever is holding this screen. The rules are
  * @kp/core's, shared with the phone.
  */

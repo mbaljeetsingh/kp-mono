@@ -14,7 +14,7 @@
 import { createMMKV } from 'react-native-mmkv';
 
 // v4 is a factory over nitro-modules; `new MMKV()` was the v3 API. Exported
-// for the few synchronous, hook-read settings (the title script) that never
+// for the few synchronous, hook-read settings (the theme, say) that never
 // lived in AsyncStorage, so have nothing to wait for.
 export const mmkv = createMMKV({ id: 'kp' });
 

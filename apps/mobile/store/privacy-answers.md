@@ -19,7 +19,10 @@ device only (MMKV, `src/lib/storage.ts`). On-device data is not "collected" in
 either store's sense.
 
 Other traffic, none of it carrying personal data: audio from sgpc.net, Gurbani
-text from api.banidb.com (`src/lib/links.ts`).
+text from api.banidb.com (`src/lib/links.ts`), and our own database's published
+shabads. Home asks it what went live since the last visit (`new_shabads`, called
+from `newShabads` in `@kp/api`): the date is kept on the device
+(`kp:visit`), goes with the request to be counted from, and is not stored.
 
 **Not collected — do not declare:** analytics or usage data (there is no
 analytics SDK in any app), crash or diagnostics data (no Sentry), location,

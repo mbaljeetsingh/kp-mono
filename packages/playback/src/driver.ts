@@ -17,9 +17,10 @@ export interface AudioDriver {
   /** Absolute seconds into the file, not into the segment. */
   seek(seconds: number): void;
   /**
-   * Tell the operating system again what is playing, without reloading it —
-   * after the listener switched the script titles are shown in. Optional: a
-   * driver without it keeps the old title until the next item loads.
+   * Tell the operating system again what is playing, without reloading it: its
+   * artwork has been drawn since, or one line of it has become the whole shabad
+   * and `segment` has moved. Optional: a driver without it keeps what it was
+   * told until the next item loads.
    */
   announce?(nowPlaying: NowPlaying): void;
 }
@@ -47,6 +48,11 @@ export interface NowPlaying {
    * recording's — where the platform can be told that at all.
    */
   segment?: { start: number; end: number };
+  /**
+   * The whole shabad, when `segment` is one line of it (Quick listen). What a
+   * phone keeps is the shabad, so this is what a driver finds its file by.
+   */
+  whole?: { start: number; end: number };
 }
 
 /**

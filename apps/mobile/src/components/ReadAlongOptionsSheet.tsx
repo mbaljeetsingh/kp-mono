@@ -1,7 +1,7 @@
 /**
  * How the read-along is set: transliteration, Larivaar and text size.
  *
- * The phone's version of the web's menu, as a sheet like LanguageSelector's. It
+ * The phone's version of the web's menu, as a sheet like ShabadActions. It
  * stays open on a choice so the lines above it can be compared, which is why
  * its backdrop is lighter than that sheet's.
  */

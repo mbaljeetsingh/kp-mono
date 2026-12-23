@@ -8,7 +8,7 @@
 import { PLACEHOLDER_PLAYABLE, SKELETON_DELAY_MS, SKELETON_ROWS } from '@kp/core';
 import { useEffect, useState } from 'react';
 
-import { ShabadRow } from '~/components/ShabadRow';
+import { ShabadRow, type RowView } from '~/components/ShabadRow';
 import { cn } from '~/lib/utils';
 
 // The artwork's gradient is an inline style, which only !important can override.
@@ -22,13 +22,26 @@ const GREYED_OUT =
   '[&_.tabular-nums]:visible [&_.tabular-nums]:scale-y-75 [&_.tabular-nums]:rounded [&_.tabular-nums]:bg-muted [&_.tabular-nums]:text-transparent ' +
   '[&>div>button]:visible [&>div>button]:scale-[0.6] [&>div>button]:rounded-md [&>div>button]:!bg-muted [&>div>button]:!opacity-100 [&>div>button_svg]:invisible';
 
-export function ShabadRowSkeletons() {
-  const [show, setShow] = useState(false);
+/** Whether a load has gone on long enough to draw something for it. */
+export function useSlowLoad(): boolean {
+  const [slow, setSlow] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setShow(true), SKELETON_DELAY_MS);
+    const timer = setTimeout(() => setSlow(true), SKELETON_DELAY_MS);
     return () => clearTimeout(timer);
   }, []);
+
+  return slow;
+}
+
+export function ShabadRowSkeletons({
+  view,
+  rows = SKELETON_ROWS,
+}: {
+  view?: RowView;
+  rows?: number;
+}) {
+  const show = useSlowLoad();
 
   return (
     <>
@@ -38,8 +51,14 @@ export function ShabadRowSkeletons() {
         aria-hidden
         className={cn('flex flex-col gap-0.5', GREYED_OUT, show ? 'animate-pulse' : 'invisible')}
       >
-        {Array.from({ length: SKELETON_ROWS }, (_, i) => (
-          <ShabadRow key={i} item={PLACEHOLDER_PLAYABLE} isCurrent={false} playing={false} />
+        {Array.from({ length: rows }, (_, i) => (
+          <ShabadRow
+            key={i}
+            item={PLACEHOLDER_PLAYABLE}
+            isCurrent={false}
+            playing={false}
+            view={view}
+          />
         ))}
       </div>
     </>

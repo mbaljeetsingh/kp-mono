@@ -1,124 +1,222 @@
 /**
- * The shelves Home and an empty Search share, as the web's
- * (apps/player/src/components/Shelves.tsx).
- *
- * Search shows fewer rows of the same lists, so `limit` trims what is drawn and
- * not what is asked for: both screens read one cached query.
+ * The shelves Home and an empty Search are made of, as the web's
+ * (apps/player/src/components/Shelves.tsx). Which ones, in what order and under what
+ * words is @kp/core's home.ts.
  */
-import { shelfShabads, useArtists, useRecentShabads, type ShabadSort } from '@kp/api';
-import { RECENT_SHELF_FETCH, type Playable } from '@kp/core';
-import { useQuery } from '@tanstack/react-query';
-import { useRouter, type Href } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import {
+  useArtists,
+  useManyRagisShelf,
+  useMoreFromRagi,
+  useNewShabads,
+  useRecentShabads,
+  useSungAtHour,
+  type Visiting,
+} from '@kp/api';
+import { dayPartAt, HOME_COPY, HOME_HOUR, HOME_RECENT, RECENT_SHELF_FETCH } from '@kp/core';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
+import { PlayableArt } from '~/components/ArtTile';
+import { CoverShelf } from '~/components/Cover';
+import { ManyRagisCard } from '~/components/ManyRagis';
 import { RagiShelf } from '~/components/RagiShelf';
 import { ShabadRow } from '~/components/ShabadRow';
 import { ShabadRowSkeletons } from '~/components/ShabadRowSkeletons';
+import { PAGE_MARGIN, ShelfHeader, useHalfPage } from '~/components/Shelf';
 import type { useShabadActions } from '~/lib/use-shabad-actions';
 import { playerActions, usePlayer } from '~/lib/player';
 import { useSession } from '~/lib/session';
 import { supabase } from '~/lib/supabase';
 
-/** As the web's shelves. */
-const SHELF_LIMIT = 8;
 const RAGI_LIMIT = 12;
+
+/** Between cards, and between two tiles side by side. */
+const CARD_GAP = 12;
+const TILE_GAP = 8;
 
 type OnMore = ReturnType<typeof useShabadActions>['onMore'];
 
-/** The recent list, from the same query the shelf reads. */
-export function useRecentShelf() {
-  const { userId } = useSession();
-  const ids = usePlayer((s) => s.recentIds);
-  return useRecentShabads(supabase, userId, ids.slice(0, RECENT_SHELF_FETCH));
+/** What is new, under the heading that fits this visit. */
+export function NewShelf({ visiting }: { visiting: Visiting | null }) {
+  const { data, isPending, isError, refetch } = useNewShabads(supabase, visiting);
+  const title = data?.title ?? 'Recently added';
+
+  // Not the same as nothing new, and "See all" here is the only way to the archive.
+  // Home stays open for days, so nothing else would ask again either.
+  if (isError && !data) {
+    return (
+      <View className="gap-1">
+        <ShelfHeader title={title} href="/shabads" />
+        <Pressable
+          onPress={() => void refetch()}
+          accessibilityRole="button"
+          className="px-5 py-2 active:opacity-60"
+        >
+          <Text className="text-sm text-destructive">
+            Could not load what is new. Tap to try again.
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }
+  if (!isPending && !data?.items.length) return null;
+
+  return (
+    <CoverShelf
+      title={title}
+      // Its line is held while it loads: the shelf under it would move by one.
+      note={data ? data.note : ' '}
+      items={data?.items ?? []}
+      loading={isPending}
+      href="/shabads"
+    />
+  );
 }
 
-function ShelfHeader({ title, href }: { title: string; href: Href }) {
-  const router = useRouter();
-  return (
-    <View className="flex-row items-baseline justify-between px-5">
-      <Text className="font-display text-[22px] leading-7 text-foreground">{title}</Text>
-      <Pressable onPress={() => router.navigate(href)} hitSlop={8}>
-        <Text className="text-[13px] text-muted-foreground">See all</Text>
-      </Pressable>
-    </View>
+/** The recent list, from the same query its own page reads. */
+function useRecentShelf() {
+  const { userId, recentSettled } = useSession();
+  const ids = usePlayer((s) => s.recentIds);
+  const { data, isLoading, isPlaceholderData } = useRecentShabads(
+    supabase,
+    userId,
+    ids.slice(0, RECENT_SHELF_FETCH)
   );
+  return {
+    items: data ?? [],
+    // How many are on their way: this phone knows what was played before it has the titles.
+    coming: isLoading ? Math.min(ids.length, HOME_RECENT) : 0,
+    // Whether the account's list, if there is one, is in those rows yet.
+    settled: recentSettled && !isPlaceholderData,
+  };
 }
 
 /**
- * The way back in, as on the web's Home: first because it is the one list about
- * this listener, and nothing at all before they have played anything.
- *
- * What is playing stays on it, lit like any other shelf's row. It used to be left
- * out, so replaying a shabad from here looked like playing it removed it, and
- * the only entry there was took the whole shelf with it.
+ * The way back in. Small, and under what is new: it is the shelf a listener knows.
+ * Nothing at all for somebody who has not played yet. What is playing stays on it,
+ * lit: left out, replaying a shabad from here looked like playing it removed it.
  */
-export function RecentShelf({ onMore, limit = SHELF_LIMIT }: { onMore: OnMore; limit?: number }) {
+export function RecentShelf() {
+  const recent = useRecentShelf();
+  const items = recent.items.slice(0, HOME_RECENT);
   const currentId = usePlayer((s) => s.current?.id);
-  const query = useRecentShelf();
-  const items = (query.data ?? []).slice(0, limit);
-  if (!items.length) return null;
+  const width = useHalfPage(TILE_GAP);
+  if (!items.length && !recent.coming) return null;
 
   return (
-    <View className="gap-1">
-      <ShelfHeader title="Recently played" href="/recent" />
-      <View className="px-2">
-        {items.map((item, index) => (
-          <ShabadRow
-            key={item.id}
-            item={item}
-            isCurrent={item.id === currentId}
-            onPress={() => playerActions.playList(items, index)}
-            onMore={onMore}
-          />
+    <View className="gap-3">
+      <ShelfHeader title={HOME_COPY.recent.title} href="/recent" />
+      <View className="flex-row flex-wrap px-5" style={{ gap: TILE_GAP }}>
+        {Array.from({ length: recent.coming }, (_, i) => (
+          <View key={i} className="h-[52px] rounded-md bg-muted" style={{ width }} />
         ))}
+        {items.map((item, index) => {
+          const isCurrent = item.id === currentId;
+          return (
+            <Pressable
+              key={item.id}
+              onPress={() =>
+                isCurrent ? playerActions.toggle() : playerActions.playList(items, index)
+              }
+              accessibilityRole="button"
+              accessibilityLabel={`${item.title}, ${item.subtitle ?? item.artist ?? ''}`}
+              className="h-[52px] flex-row items-center overflow-hidden rounded-md bg-muted active:bg-accent"
+              style={{ width }}
+            >
+              <PlayableArt item={item} size={52} rounded={0} />
+              <View className="min-w-0 flex-1 px-2.5">
+                <Text
+                  numberOfLines={1}
+                  className={
+                    isCurrent
+                      ? 'text-[13px] font-medium leading-[17px] text-primary'
+                      : 'text-[13px] font-medium leading-[17px] text-foreground'
+                  }
+                >
+                  {item.title}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  className="text-[12px] leading-[16px] text-muted-foreground"
+                >
+                  {item.subtitle ?? item.artist}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
 }
 
-export function Shelf({
-  title,
-  sort,
-  onMore,
-  limit = SHELF_LIMIT,
-  onPlay,
-}: {
-  title: string;
-  sort: ShabadSort;
-  onMore: OnMore;
-  limit?: number;
-  onPlay?: (item: Playable) => void;
-}) {
+/** A few of what is sung at this hour of the listener's own day. */
+export function HourShelf({ visiting, onMore }: { visiting: Visiting | null; onMore: OnMore }) {
+  const part = visiting && dayPartAt(visiting.now);
   const currentId = usePlayer((s) => s.current?.id);
-  const query = useQuery({
-    queryKey: ['shabads', sort, SHELF_LIMIT],
-    queryFn: () => shelfShabads(supabase, SHELF_LIMIT, sort),
-  });
-  const items = (query.data ?? []).slice(0, limit);
+  const { data, isPending } = useSungAtHour(supabase, part);
+  if (!part || (!isPending && !data?.length)) return null;
 
   return (
-    <View className="gap-1">
-      <ShelfHeader title={title} href={sort === 'popular' ? '/shabads?sort=popular' : '/shabads'} />
-      <View className="px-2">
-        {items.map((item, index) => (
+    <View className="gap-1.5">
+      <ShelfHeader
+        title={HOME_COPY.hour.title}
+        note={HOME_COPY.hour.note(part)}
+        href={{ pathname: '/time/[part]', params: { part: part.id } }}
+      />
+      <View className="px-3">
+        {data?.map((item, index) => (
           <ShabadRow
             key={item.id}
             item={item}
+            view="hour"
             isCurrent={item.id === currentId}
-            // Playing a row loads the rest of the shelf behind it — otherwise
-            // the queue holds one row and playback stops dead at its end.
-            onPress={() => {
-              playerActions.playList(items, index);
-              onPlay?.(item);
-            }}
+            onPress={() => playerActions.playList(data, index)}
             onMore={onMore}
           />
-        ))}
-        {query.isLoading ? <ShabadRowSkeletons /> : null}
-        {!query.isLoading && !items.length ? (
-          <Text className="px-3 py-4 text-sm text-muted-foreground">Nothing published yet.</Text>
-        ) : null}
+        )) ?? <ShabadRowSkeletons view="hour" rows={HOME_HOUR} />}
       </View>
+    </View>
+  );
+}
+
+/** More from whoever was played last. */
+export function RagiMoreShelf({ visiting }: { visiting: Visiting | null }) {
+  const recent = useRecentShelf();
+  const { data } = useMoreFromRagi(supabase, visiting, recent.settled ? recent.items : null);
+  if (!data?.items.length) return null;
+
+  return (
+    <CoverShelf
+      title={HOME_COPY.ragi.title(data.ragi.name)}
+      items={data.items}
+      href={{ pathname: '/ragi/[name]', params: { name: data.ragi.artist } }}
+    />
+  );
+}
+
+export function ManyRagisShelf() {
+  const { data } = useManyRagisShelf(supabase);
+  // The next card shows past the edge, which is what says there is one.
+  const width = Math.min(322, useWindowDimensions().width - PAGE_MARGIN - 44);
+  if (!data?.length) return null;
+
+  return (
+    <View className="gap-3">
+      <ShelfHeader title={HOME_COPY.many.title} note={HOME_COPY.many.note} href="/many-ragis" />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        // On Search the first tap would only put the phone's keyboard down.
+        keyboardShouldPersistTaps="handled"
+        decelerationRate="fast"
+        snapToInterval={width + CARD_GAP}
+        contentContainerClassName="px-5"
+        contentContainerStyle={{ gap: CARD_GAP }}
+      >
+        {data.map((shabad) => (
+          <ManyRagisCard key={shabad.shabad_id} shabad={shabad} width={width} />
+        ))}
+      </ScrollView>
     </View>
   );
 }
@@ -128,8 +226,8 @@ export function RagisShelf() {
   if (!artists.data?.length) return null;
 
   return (
-    <View className="gap-2">
-      <ShelfHeader title="Ragis" href="/ragis" />
+    <View className="gap-3">
+      <ShelfHeader title={HOME_COPY.ragis.title} href="/ragis" />
       <RagiShelf artists={artists.data.slice(0, RAGI_LIMIT)} />
     </View>
   );

@@ -90,7 +90,7 @@ export default defineConfig({
 
       // Spreading a string into code points is the point here: a Gurmukhi
       // letter and its vowel sign are counted apart (core/line-match.ts,
-      // title-script.ts), and the mp3 tags are ASCII.
+      // tile.ts), and the mp3 tags are ASCII.
       'typescript/no-misused-spread': 'off',
     },
   },

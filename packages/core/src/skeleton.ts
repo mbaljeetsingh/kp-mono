@@ -7,10 +7,10 @@ export const SKELETON_DELAY_MS = 200;
 
 /**
  * What a list's real row draws while its data loads, so a loading row has the
- * real row's size and cannot drift from it. Both scripts are here because a row
- * set in Gurmukhi is a different height. The text is about as long as a real
- * title, because each bar is as wide as its text, and the segment is there so
- * the row holds its time too. Never shown or played: the text is transparent and
+ * real row's size and cannot drift from it. The title is here in both scripts
+ * because a row draws both. The text is about as long as a real title, because
+ * each bar is as wide as its text, and the segment, date and time are there so
+ * the row holds those too. Never shown or played: the text is transparent and
  * the row takes no input.
  */
 export const PLACEHOLDER_PLAYABLE: Playable = {
@@ -21,4 +21,6 @@ export const PLACEHOLDER_PLAYABLE: Playable = {
   url: '',
   startSec: 0,
   endSec: 600,
+  date: '2026-01-01',
+  sungSec: 0,
 };

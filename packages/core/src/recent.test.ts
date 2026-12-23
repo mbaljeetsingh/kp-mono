@@ -29,6 +29,11 @@ describe('withRecent', () => {
     expect(withRecent(['a'], item('live', { isLive: true, startSec: 1 }))).toEqual(['a']);
     expect(withRecent(['a'], item('raw', {}))).toEqual(['a']);
   });
+
+  it('ignores one line of a shabad, which is not listening to it', () => {
+    const line = item('b', { startSec: 10, endSec: 20, full: { startSec: 5, endSec: 300 } });
+    expect(withRecent(['a'], line)).toEqual(['a']);
+  });
 });
 
 describe('mergeRecent', () => {

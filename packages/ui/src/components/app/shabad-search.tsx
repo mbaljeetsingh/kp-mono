@@ -3,8 +3,8 @@
  *
  * Shared by the workbench, where it links a shabad to a rendition, and by the
  * player's read-along, where a listener on a live broadcast can look up what
- * they are hearing. The player has a header language to follow, passed as
- * `script`; the workbench has none, so it keeps its own toggle.
+ * they are hearing. The player searches in the letters its own search box is set
+ * to, passed as `script`; the workbench has none, so it keeps its own toggle.
  *
  * Typing is GurbaniLipi. The field keeps raw keystrokes and renders them in the
  * GurbaniLipi font, so `mdmA` shows as ਮਦਮਅ while the query still holds the
@@ -44,18 +44,25 @@ export function ShabadSearch({
   onSelect,
   placeholder = 'Type the first letters…',
   script,
+  onScriptChange,
   className,
 }: {
   base: string;
   /** Fixes the search's language, and takes the toggle away. */
   script?: 'en' | 'pa';
+  /** Draws the ਅ button in the field, for a caller that keeps `script`. */
+  onScriptChange?: (next: 'en' | 'pa') => void;
   onSelect: (pick: ShabadPick) => void;
   placeholder?: string;
   className?: string;
 }) {
   const [chosen, setChosen] = useLocalStorage<number>('kp:shabad-lang', 0);
   const lang = script ?? (chosen === LANGUAGE_SEARCH_TYPE.en ? 'en' : 'pa');
-  const [term, setTerm] = React.useState('');
+  // With the letters it was typed in: another box can switch `script`, and the same keys
+  // are other letters then.
+  const [typed, setTyped] = React.useState({ script, term: '' });
+  const term = typed.script === script ? typed.term : '';
+  const setTerm = (next: string) => setTyped({ script, term: next });
 
   const query = useMatchingLines(base, term, lang);
   const hits = query.data ?? [];
@@ -70,6 +77,14 @@ export function ShabadSearch({
         value={term}
         onChange={setTerm}
         gurbaniLipi={gurbaniLipi}
+        onGurbaniLipiChange={
+          onScriptChange &&
+          ((next) => {
+            // The same keys are other letters now.
+            setTerm('');
+            onScriptChange(next ? 'pa' : 'en');
+          })
+        }
         placeholder={placeholder}
         ariaLabel="Search BaniDB"
       />

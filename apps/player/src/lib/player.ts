@@ -7,13 +7,12 @@
  * entire reason this is Zustand and not Context.
  */
 import { registerPlay } from '@kp/api';
-import { titleIn } from '@kp/core';
+import { isExcerpt, type Playable } from '@kp/core';
 import { createPlayerStore, type PlayerState } from '@kp/playback';
 import { useStore } from 'zustand';
 
 import { createWebAudioDriver } from './audio-driver';
 import { artistPhotoUrl, supabase } from './supabase';
-import { readTitleScript } from './title-script';
 
 const storage = {
   async getItem(key: string) {
@@ -37,8 +36,6 @@ export const playerStore = createPlayerStore({
   storage,
   // The lock screen wants a URL, and only the app knows where artwork lives.
   artworkUrl: (item) => artistPhotoUrl(item.artistPhoto) ?? undefined,
-  // And the title in the listener's script, read when the item loads.
-  titleOf: (item) => titleIn(item, readTitleScript()),
 });
 
 playerStore
@@ -54,13 +51,14 @@ void playerStore.getState().hydrate();
  *
  * Counted as time heard rather than read off the position, so a seek forward
  * does not count and a seek back does not count twice. Radio is not a
- * rendition, so it is never counted.
+ * rendition, so it is never counted, and a line heard in Quick listen is not a
+ * listen to the shabad.
  */
 const LISTEN_SEC = 30;
 let listen = { id: '', heard: 0, last: 0, counted: false };
 
 playerStore.subscribe(({ current, playing, position }) => {
-  if (!current || current.isLive) return;
+  if (!current || current.isLive || isExcerpt(current)) return;
   if (current.id !== listen.id)
     listen = { id: current.id, heard: 0, last: position, counted: false };
 
@@ -78,6 +76,17 @@ playerStore.subscribe(({ current, playing, position }) => {
 
 export function usePlayer<T>(selector: (state: PlayerState) => T): T {
   return useStore(playerStore, selector);
+}
+
+/**
+ * For a card that plays one thing: whether that is what is on, and what a press
+ * does. A list reads the store once and tells its rows instead (ShabadList).
+ */
+export function usePlayable(item: Playable) {
+  const isCurrent = usePlayer((s) => s.current?.id === item.id);
+  const playing = usePlayer((s) => s.playing && s.current?.id === item.id);
+  const press = () => (isCurrent ? playerActions.toggle() : playerActions.play(item));
+  return { isCurrent, playing, press };
 }
 
 /** Actions never change identity, so reading them causes no re-renders. */
@@ -101,5 +110,5 @@ export const playerActions = {
     playerStore.getState().playList(...args),
   removeAt: (index: number) => playerStore.getState().removeAt(index),
   clearQueue: () => playerStore.getState().clearQueue(),
-  retitle: () => playerStore.getState().retitle(),
+  playInFull: () => playerStore.getState().playInFull(),
 };

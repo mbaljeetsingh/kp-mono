@@ -24,7 +24,8 @@ export function RagiRoute() {
 
       <ShabadList
         items={items}
-        loading={query.isLoading || query.isFetchingNextPage}
+        // Pending, not loading: a request held for a connection is not loading.
+        loading={query.isPending || query.isFetchingNextPage}
         hasMore={query.hasNextPage}
         onLoadMore={() => void query.fetchNextPage()}
         empty="Nothing tagged for this ragi yet."

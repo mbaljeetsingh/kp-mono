@@ -28,7 +28,7 @@ export function rememberTile(key: string, uri: string) {
 
 /**
  * The artwork URL for a tile, if it has been drawn. A tile drawn after its item
- * loaded reaches the lock screen through the store's `retitle()`.
+ * loaded reaches the lock screen through the store's `reannounce()`.
  */
 export function tileArtworkUrl(tile: PlayableTile): string | undefined {
   const key = tileKey(tile);

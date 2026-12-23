@@ -11,25 +11,21 @@
  * stays on it. Clicking the header's box opens it: a desktop has no other way to
  * reach that page, whose recent searches are of most use before anything is typed.
  *
- * The header language decides what is typed: roman letters, or GurbaniLipi keys
- * drawn in the GurbaniLipi font, as the read-along's search takes them.
+ * The ਅ button decides what is typed: roman letters, or GurbaniLipi keys drawn in
+ * the GurbaniLipi font, as the read-along's search takes them.
  */
+import { otherScript } from '@kp/core';
 import { ShabadInput } from '@kp/ui/app/shabad-input';
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 
 import { useRecentSearches } from '~/lib/recent-searches';
-import { useTitleScript } from '~/lib/title-script';
+import { useSearchScript } from '~/lib/search-script';
 
-interface Props {
-  autoFocus?: boolean;
-  className?: string;
-}
-
-export function SearchField({ autoFocus, className }: Props) {
+export function SearchField({ className }: { className?: string }) {
   const q = useSearch({ strict: false, select: (s) => s.q ?? '' });
   const onSearchPage = useLocation({ select: (l) => l.pathname === '/search' });
   const navigate = useNavigate();
-  const [script] = useTitleScript();
+  const [script, setScript] = useSearchScript();
   const punjabi = script === 'pa';
   const { save } = useRecentSearches();
 
@@ -47,7 +43,7 @@ export function SearchField({ autoFocus, className }: Props) {
         if (!onSearchPage) void navigate({ to: '/search' });
       }}
       gurbaniLipi={punjabi}
-      autoFocus={autoFocus}
+      onGurbaniLipiChange={() => setScript(otherScript(script))}
       placeholder={punjabi ? 'ਪਹਿਲੇ ਅੱਖਰ ਲਿਖੋ…' : 'Shabad first letters or ragi…'}
       ariaLabel={punjabi ? 'Search shabads' : 'Search shabads and ragis'}
       className={className}

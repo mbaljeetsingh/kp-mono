@@ -11,7 +11,7 @@ import { MarkedLine } from '@kp/ui/app/marked-line';
 
 import { EmptyState } from '~/components/EmptyState';
 import { InfiniteScroll } from '~/components/InfiniteScroll';
-import { ShabadRow } from '~/components/ShabadRow';
+import { ShabadRow, type RowView } from '~/components/ShabadRow';
 import { ShabadRowSkeletons } from '~/components/ShabadRowSkeletons';
 import { playerActions, usePlayer } from '~/lib/player';
 import { cn } from '~/lib/utils';
@@ -23,6 +23,10 @@ interface Props {
   hasMore?: boolean;
   empty?: string;
   emptyHint?: string;
+  /** What the rows are about. */
+  view?: RowView;
+  /** Rows to stand in while it loads, when it is known how many are coming. */
+  expected?: number;
   /** Line headings, by the id of the row each goes above. */
   headings?: Map<string, LineSegment[]>;
   /** A row was played, for a page that cares which list it came from. */
@@ -45,6 +49,8 @@ export function ShabadList({
   hasMore,
   empty,
   emptyHint,
+  view,
+  expected,
   headings,
   onPlay,
 }: Props) {
@@ -68,7 +74,8 @@ export function ShabadList({
   }
 
   return (
-    <div className="flex flex-col gap-0.5">
+    // Out by the rows' own padding, so what is in them lines up with the heading.
+    <div className="-mx-2 flex flex-col gap-0.5">
       {items.map((item, index) => {
         const heading = headings?.get(item.id);
         const grouped = firstGrouped >= 0 && index >= firstGrouped;
@@ -78,6 +85,7 @@ export function ShabadList({
             item={item}
             isCurrent={item.id === currentId}
             playing={playing}
+            view={view}
             onPlay={playFrom}
           />
         );
@@ -106,7 +114,7 @@ export function ShabadList({
         );
       })}
 
-      {loading && items.length === 0 ? <ShabadRowSkeletons /> : null}
+      {loading && items.length === 0 ? <ShabadRowSkeletons view={view} rows={expected} /> : null}
 
       {onLoadMore ? (
         <InfiniteScroll

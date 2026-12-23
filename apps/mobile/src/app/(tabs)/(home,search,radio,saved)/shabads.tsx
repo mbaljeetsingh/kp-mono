@@ -1,8 +1,8 @@
 /**
  * The whole archive, paged, in the order the listener picks.
  *
- * Home carries short shelves; this is where the endless lists belong. Each
- * shelf's "See all" lands here already sorted its way — as on the web
+ * Home carries short shelves; this is where the endless list belongs, and the
+ * first shelf's "See all" lands here — as on the web
  * (apps/player/src/routes/shabads.tsx).
  */
 import { useShabads, type ShabadSort } from '@kp/api';

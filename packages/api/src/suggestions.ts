@@ -36,6 +36,13 @@ export interface SuggestionGroup {
 // oxlint-disable-next-line typescript/no-explicit-any
 type Chained = (...args: any[]) => any;
 
+/** By when it went live, as the lists are; `id` settles the many that share a date. */
+function newest(q: unknown): unknown {
+  return (q as { order: Chained })
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .order('id');
+}
+
 export async function fetchSuggestionGroups(
   client: KpClient,
   current: Playable | null
@@ -82,28 +89,20 @@ export async function fetchSuggestionGroups(
   // fallback rather than searching for renditions by a station's name.
   if (current?.artist && !current.isLive) {
     await take(`More from ${current.subtitle ?? current.artist}`, (q) =>
-      (q as never as { eq: Chained })
-        .eq('artist', current.artist)
-        .order('created_at', { ascending: false })
+      newest((q as never as { eq: Chained }).eq('artist', current.artist))
     );
   }
 
   if (current?.raag && !current.isLive) {
     await take(`More in ${current.raag}`, (q) =>
-      (q as never as { eq: Chained })
-        .eq('raag', current.raag)
-        .order('created_at', { ascending: false })
+      newest((q as never as { eq: Chained }).eq('raag', current.raag))
     );
   }
 
   // Always something, even for a shabad whose ragi and raag have nothing else
   // published under them yet — which, this early in the archive, is most of them.
   if (!groups.length) {
-    await take('Recently added', (q) =>
-      (q as never as { order: Chained }).order('created_at', {
-        ascending: false,
-      })
-    );
+    await take('Recently added', newest);
   }
 
   return groups;

@@ -1,7 +1,19 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 
+import { dayPartById, newSince } from '@kp/core';
+
 import type { KpClient } from './client';
-import { otherRecordings, searchPage, shabadById, shabadsByIds } from './queries';
+import {
+  newShabads,
+  otherRecordings,
+  PAGE_SIZE,
+  pickLines,
+  pickShabads,
+  searchPage,
+  shabadById,
+  shabadsByIds,
+  shabadsSungIn,
+} from './queries';
 
 describe('otherRecordings', () => {
   function fakeClient(result: { data: unknown[] | null; error: unknown }) {
@@ -175,5 +187,107 @@ describe('searchPage', () => {
     const page = await searchPage(client, 'jjs', 'en');
     expect(page.items.map((item) => item.id)).toEqual(['a', 'b']);
     expect(page.lines.map((line) => line.hit.verseId)).toEqual([21696]);
+  });
+});
+
+const shabadRow = (id: string) => ({ id, name: id, url: 'u', track_id: 't', artist: `Bhai ${id}` });
+
+/** Answers one `rpc`, recording how it was asked. */
+function rpcAnswering(rows: unknown[]) {
+  const rpc = vi.fn((_name: string, _args: Record<string, unknown>) =>
+    Promise.resolve({ data: rows, error: null })
+  );
+  return { client: { rpc } as unknown as KpClient, rpc };
+}
+
+describe('newShabads', () => {
+  const now = new Date(2026, 11, 23, 18, 30);
+  const counted = (shabads: number[], ragis: number[]) => [
+    { shabad: shabadRow('a'), new_counts: shabads, new_ragis: ragis },
+    { shabad: shabadRow('b'), new_counts: shabads, new_ragis: ragis },
+  ];
+
+  it('gives each date its own count, whatever order they were asked in', async () => {
+    const { client, rpc } = rpcAnswering(counted([5, 90, 40], [3, 30, 20]));
+    const visit = new Date(2026, 11, 20, 9).getTime();
+    const { items, counts } = await newShabads(client, newSince(visit, now));
+
+    const asked = (rpc.mock.calls[0]![1].since as string[]).map((date) => new Date(date));
+    expect(asked[0]).toEqual(new Date(2026, 11, 23));
+    expect(asked[1]).toEqual(new Date(2026, 11, 16, 18, 30));
+    expect(asked[2]).toEqual(new Date(visit));
+    expect(counts).toEqual({
+      today: { shabads: 5, ragis: 3 },
+      week: { shabads: 90, ragis: 30 },
+      visit: { shabads: 40, ragis: 20 },
+    });
+    expect(items.map((item) => item.id)).toEqual(['a', 'b']);
+  });
+
+  it('asks nothing about a visit that never was, and counts nothing in an empty archive', async () => {
+    const { client, rpc } = rpcAnswering([]);
+    const { items, counts } = await newShabads(client, newSince(null, now));
+    expect(rpc.mock.calls[0]![1].since).toHaveLength(2);
+    expect(items).toEqual([]);
+    expect(counts).toEqual({
+      today: { shabads: 0, ragis: 0 },
+      week: { shabads: 0, ragis: 0 },
+      visit: null,
+    });
+  });
+});
+
+describe('pickShabads', () => {
+  it('leaves out what it was not asked, so the database uses no filter', async () => {
+    const { client, rpc } = rpcAnswering([shabadRow('a')]);
+    await pickShabads(client, 3);
+    expect(JSON.parse(JSON.stringify(rpc.mock.calls[0]![1]))).toEqual({ how_many: 3 });
+  });
+
+  it('asks Quick listen for ten opening on a line of the right length', async () => {
+    const { client, rpc } = rpcAnswering([shabadRow('a')]);
+    await pickLines(client, { part: dayPartById('morning'), shabadId: 7 });
+    expect(rpc.mock.calls[0]![1]).toEqual({
+      how_many: 10,
+      sung_from: 21600,
+      sung_to: 36000,
+      of_shabad: 7,
+      line_min: 15,
+      line_max: 60,
+    });
+  });
+});
+
+describe('shabadsSungIn', () => {
+  function clientHolding(total: number) {
+    const chain = {
+      select: () => chain,
+      gte: () => chain,
+      lt: () => chain,
+      order: () => chain,
+      range: (from: number, to: number) =>
+        Promise.resolve({
+          data: Array.from({ length: Math.min(to + 1, total) - from }, (_, i) =>
+            shabadRow(`${from + i}`)
+          ),
+          count: total,
+          error: null,
+        }),
+    };
+    return { from: () => chain } as unknown as KpClient;
+  }
+  const part = dayPartById('night')!;
+
+  it('says how many there are in all, not how many came', async () => {
+    const page = await shabadsSungIn(clientHolding(190), part);
+    expect(page.items).toHaveLength(PAGE_SIZE);
+    expect(page).toMatchObject({ total: 190, hasMore: true });
+  });
+
+  it('is finished at the last row, even when that fills the page', async () => {
+    // Asking for a page past the end of a counted list is refused, not empty.
+    const client = clientHolding(PAGE_SIZE * 2);
+    expect((await shabadsSungIn(client, part)).hasMore).toBe(true);
+    expect((await shabadsSungIn(client, part, PAGE_SIZE)).hasMore).toBe(false);
   });
 });

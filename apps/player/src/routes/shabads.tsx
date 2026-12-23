@@ -1,8 +1,8 @@
 /**
  * The whole archive, paged, in the order the listener picks.
  *
- * Home carries short shelves; this is where the endless lists belong. Each
- * shelf's "See all" lands here already sorted its way.
+ * Home carries short shelves; this is where the endless list belongs, and the
+ * first shelf's "See all" lands here.
  */
 import { useShabads } from '@kp/api';
 import { Link, useSearch } from '@tanstack/react-router';
@@ -45,7 +45,8 @@ export function ShabadsRoute() {
 
       <ShabadList
         items={items}
-        loading={query.isLoading || query.isFetchingNextPage}
+        // Pending, not loading: a request held for a connection is not loading.
+        loading={query.isPending || query.isFetchingNextPage}
         hasMore={query.hasNextPage}
         onLoadMore={() => void query.fetchNextPage()}
         empty="Nothing published yet."

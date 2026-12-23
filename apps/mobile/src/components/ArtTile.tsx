@@ -11,9 +11,7 @@ import { artworkFor, playableTile, type Playable } from '@kp/core';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
-
-import { useTitleScript } from '~/lib/title-script';
+import { StyleSheet, Text, View } from 'react-native';
 
 interface Props {
   name: string;
@@ -41,6 +39,11 @@ export function endpoints(angleDeg: number) {
     start: { x: 0.5 - dx, y: 0.5 - dy },
     end: { x: 0.5 + dx, y: 0.5 + dy },
   };
+}
+
+/** Gurmukhi is set larger: its letters hang from a line, and fill less of their size than capitals do. */
+export function initialsSize(tile: number, gurmukhi: boolean | undefined): number {
+  return tile * (gurmukhi ? 0.37 : 0.3);
 }
 
 export function ArtTile({
@@ -93,7 +96,7 @@ export function ArtTile({
           <Text
             style={{
               color: 'rgba(255,255,255,0.9)',
-              fontSize: size * 0.3,
+              fontSize: initialsSize(size, gurmukhi),
               // Each Gurbani weight is registered as its own family:
               // asking it for 600 would fall back to the system font.
               ...(gurmukhi
@@ -119,8 +122,27 @@ export function PlayableArt({
   size?: number;
   rounded?: number;
 }) {
-  const [script] = useTitleScript();
+  return <ArtTile name={item.title} {...playableTile(item)} size={size} rounded={rounded} />;
+}
+
+/**
+ * A shabad's colour, filling whatever it is put in: a cover, or Quick listen's card.
+ * Darker toward the foot, for the white line on it.
+ */
+export function ShabadBackdrop({ item }: { item: Playable }) {
+  const art = artworkFor(playableTile(item).seed);
   return (
-    <ArtTile name={item.title} {...playableTile(item, script)} size={size} rounded={rounded} />
+    <>
+      <LinearGradient
+        colors={art.colors}
+        locations={[0, 0.55, 1]}
+        {...endpoints(art.angle)}
+        style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        colors={['rgba(0,0,0,0.05)', 'rgba(0,0,0,0.28)']}
+        style={StyleSheet.absoluteFill}
+      />
+    </>
   );
 }

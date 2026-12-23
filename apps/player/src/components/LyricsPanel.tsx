@@ -17,7 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlayer } from '~/lib/player';
 import { BANIDB_BASE } from '~/lib/links';
 import { useReadAlongOptions } from '~/lib/read-along-options';
-import { useTitleScript } from '~/lib/title-script';
+import { useSearchScript } from '~/lib/search-script';
 import { cn } from '~/lib/utils';
 
 const LINE_SIZE: Record<ReadAlongTextSize, string> = {
@@ -39,7 +39,7 @@ const LINE_SIZE: Record<ReadAlongTextSize, string> = {
 const READER_HOLD_MS = 8000;
 
 export function LyricsPanel({ className }: { className?: string }) {
-  const [script] = useTitleScript();
+  const [script, setScript] = useSearchScript();
   const current = usePlayer((s) => s.current);
   const position = usePlayer((s) => s.position);
   const [options] = useReadAlongOptions();
@@ -140,6 +140,7 @@ export function LyricsPanel({ className }: { className?: string }) {
         <ShabadSearch
           base={BANIDB_BASE}
           script={script}
+          onScriptChange={setScript}
           placeholder={script === 'pa' ? 'ਪਹਿਲੇ ਅੱਖਰ ਲਿਖੋ…' : undefined}
           onSelect={(chosen) =>
             current && setPick({ trackId: current.id, shabadId: chosen.shabadId })

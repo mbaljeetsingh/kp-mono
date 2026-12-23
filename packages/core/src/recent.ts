@@ -22,10 +22,11 @@ export const RECENT_SHELF_FETCH = 12;
 
 /**
  * The list with this item at the front. Only a published rendition counts: a
- * broadcast has no row to fetch back, and neither does a whole raw file.
+ * broadcast has no row to fetch back, and neither does a whole raw file. Nor
+ * does one line of a shabad: ten of those would push out what was listened to.
  */
 export function withRecent(ids: readonly string[], item: Playable): readonly string[] {
-  if (item.isLive || item.startSec === undefined) return ids;
+  if (item.isLive || item.full || item.startSec === undefined) return ids;
   return [item.id, ...ids.filter((id) => id !== item.id)].slice(0, RECENT_LIMIT);
 }
 
