@@ -123,8 +123,8 @@ LAST_WORD_TAIL, LAST_WORD_PAUSE = 3.0, (0.5, 7.0)
 TOP_CANDIDATES = 16
 CACHE = timing.CACHE
 
-# Auto-publish verdict. Recorded on every draft (scan_verdict), acted on only
-# with AUTO_PUBLISH=1 (scan.yml since December 2026). Measured on the dense
+# Auto-publish verdict. Recorded on every draft (scan_verdict), acted on here
+# only with AUTO_PUBLISH=1 (scan.yml since December 2026). Measured on the dense
 # scale over prod's 48 published renditions (eval_scan.py, run 36376143405): this band held 50 of
 # the 140 drafts, 26 of them over tagged time, none wrong. The next looser
 # band (0.70 / 0.10 / 120 s / 0.75) had one wrong in 32. 0 of 26 still allows
