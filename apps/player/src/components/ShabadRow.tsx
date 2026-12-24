@@ -16,6 +16,7 @@ import { FavoriteButton } from '~/components/FavoriteButton';
 import { ShabadMenu } from '~/components/ShabadMenu';
 import { ShabadTitle } from '~/components/ShabadTitle';
 import { playerActions } from '~/lib/player';
+import { useSession } from '~/lib/session';
 import { artistPhotoUrl } from '~/lib/supabase';
 import { clock, cn } from '~/lib/utils';
 
@@ -39,6 +40,8 @@ interface Props {
 }
 
 export function ShabadRow({ item, isCurrent, playing, view = 'shabad', onPlay }: Props) {
+  const { favorites } = useSession();
+  const saved = favorites.has(item.id);
   const length = segmentTotal(item, 0);
   const ragi = item.subtitle ?? item.artist;
   const recording = view === 'recording';
@@ -114,7 +117,12 @@ export function ShabadRow({ item, isCurrent, playing, view = 'shabad', onPlay }:
         </Button>
       </div>
 
-      <div className="min-w-0 flex-1">
+      <div
+        className={cn(
+          'min-w-0 flex-1',
+          !saved && 'group-hover:fade-under-8 group-has-focus-visible:fade-under-8'
+        )}
+      >
         {recording ? (
           <p className={cn('truncate text-[15px] leading-5', lit)}>{name}</p>
         ) : (
@@ -132,21 +140,34 @@ export function ShabadRow({ item, isCurrent, playing, view = 'shabad', onPlay }:
         </p>
       </div>
 
-      {/* Zero means untagged — a whole file whose length nobody knows until it
-          loads, so showing 0:00 would be a lie. */}
-      {view === 'hour' && item.sungSec !== undefined ? (
-        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-          {sungTime(item.sungSec)}
-        </span>
-      ) : length > 0 ? (
-        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{clock(length)}</span>
-      ) : null}
-
-      <FavoriteButton
-        id={item.id}
-        name={name}
-        className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 aria-pressed:opacity-100 touch:opacity-100"
-      />
+      {/* The heart comes up over the end of the text while the row is pointed at or
+          reached by keyboard. In a place of its own it stood open on every row not
+          saved, and cut names short beside it. The margin is its width and the gap,
+          so saving gives it that place and leaves it under the pointer. Where there
+          is no hover it always shows, after the time. The times hold a width so that
+          saved hearts line up beside them. */}
+      <div className="flex shrink-0 items-center gap-3 touch:flex-row-reverse">
+        <FavoriteButton
+          id={item.id}
+          name={name}
+          className={cn(
+            'relative',
+            !saved &&
+              '-ml-11 opacity-0 transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100 touch:ml-0 touch:opacity-100'
+          )}
+        />
+        {/* Zero means untagged — a whole file whose length nobody knows until it
+            loads, so showing 0:00 would be a lie. */}
+        {view === 'hour' && item.sungSec !== undefined ? (
+          <span className="min-w-14 text-right text-xs tabular-nums text-muted-foreground touch:min-w-0">
+            {sungTime(item.sungSec)}
+          </span>
+        ) : length > 0 ? (
+          <span className="min-w-9 text-right text-xs tabular-nums text-muted-foreground touch:min-w-0">
+            {clock(length)}
+          </span>
+        ) : null}
+      </div>
       <ShabadMenu item={item} name={name} />
     </div>
   );

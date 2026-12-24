@@ -17,10 +17,11 @@ import { cn } from '~/lib/utils';
 const GREYED_OUT =
   '[&_[style]]:!bg-none [&_[style]]:bg-muted [&_button]:invisible [&_span]:invisible ' +
   '[&_p]:w-fit [&_p]:max-w-full [&_p]:scale-y-75 [&_p]:rounded [&_p]:bg-muted [&_p]:text-transparent ' +
-  // The row's time and its heart and menu, the buttons directly in the row (the
-  // play overlay is deeper). The heart waits for a hover, hence the !important.
+  // The row's time, and its menu: the one button directly in the row.
   '[&_.tabular-nums]:visible [&_.tabular-nums]:scale-y-75 [&_.tabular-nums]:rounded [&_.tabular-nums]:bg-muted [&_.tabular-nums]:text-transparent ' +
-  '[&>div>button]:visible [&>div>button]:scale-[0.6] [&>div>button]:rounded-md [&>div>button]:!bg-muted [&>div>button]:!opacity-100 [&>div>button_svg]:invisible';
+  '[&>div>button]:visible [&>div>button]:scale-[0.6] [&>div>button]:rounded-md [&>div>button]:!bg-muted [&>div>button_svg]:invisible ' +
+  // Its heart, the button that is pressed or not, only where that shows without a hover.
+  'touch:[&_[aria-pressed]]:visible touch:[&_[aria-pressed]]:scale-[0.6] touch:[&_[aria-pressed]]:rounded-md touch:[&_[aria-pressed]]:!bg-muted touch:[&_[aria-pressed]_svg]:invisible';
 
 /** Whether a load has gone on long enough to draw something for it. */
 export function useSlowLoad(): boolean {
