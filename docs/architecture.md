@@ -247,6 +247,25 @@ judgment the ladder promotes for. Whether the proposer played near each moved
 edge is asked, not enforced, and shown to the reviewer: the page can be lied
 to, and the reviewer's listening is the check.
 
+**English search compares sounds, and only the database knows how.** BaniDB
+writes `man bairaagee`, our titles say `Man Bairagi`, and people type `kirtan`
+for its `keeratan`, so comparing text found a line only in BaniDB's own spelling.
+`roman_sound` reduces a spelling to how it sounds, and `search_shabads` lists what
+sounds like the term, nearest first, after everything the first letters or the
+text as typed find. A line's sound is a generated column: it cannot drift from the
+line and nothing has to refill it, and what `prettyShabadName` changes in a
+spelling is lost in its sound, so the titles need no rule of their own. Changing
+the rule takes a migration that also recomputes the column (`alter column sound set
+expression`): replacing the function alone leaves every stored sound as it was. The
+search also returns which words it heard, because an app could only mark them by
+holding a second copy of the rule.
+
+An app asks for it with `script: 'sound'`. One that asks for `'en'`, as an installed
+app does until it is updated, gets the page it always got: it lists a recording
+titled by the matched line above the rest, which would put what was only heard over
+the line that was typed. A database without the migration reads `'sound'` as English,
+so the web app and the migration can go out in either order.
+
 ## Testing
 
 `pnpm test` runs the workspace: 139 tests across `core`, `playback` and `api`.

@@ -174,6 +174,13 @@ describe('searchPage', () => {
     expect(rpc.mock.calls[0]![1]).toMatchObject({ letters: 'ਜਜਸ', words: 'jjs', script: 'pa' });
   });
 
+  it('asks for English by its sound as well, and for Gurmukhi only as typed', async () => {
+    const { client, rpc } = clientAnswering([row('a', 1)]);
+    await searchPage(client, 'Man Bairagi', 'en');
+    await searchPage(client, 'mnu bYrwgI', 'pa');
+    expect(rpc.mock.calls.map(([, args]) => args.script)).toEqual(['sound', 'pa']);
+  });
+
   it('sends no letters for a term with spaces, or one too short to be initials', async () => {
     const { client, rpc } = clientAnswering([row('a', 1)]);
     await searchPage(client, 'jag jeevan', 'en');
@@ -187,6 +194,21 @@ describe('searchPage', () => {
     const page = await searchPage(client, 'jjs', 'en');
     expect(page.items.map((item) => item.id)).toEqual(['a', 'b']);
     expect(page.lines.map((line) => line.hit.verseId)).toEqual([21696]);
+  });
+
+  it('keeps which words were heard, for a line found by its sound', async () => {
+    const { client } = clientAnswering([
+      { ...row('a', 1), nearness: 0.5, first_word: 0, last_word: 1 },
+      { ...row('b', 2), nearness: 2, first_word: null, last_word: null },
+      // As the database answered before it could search by sound.
+      row('c', 3),
+    ]);
+    const page = await searchPage(client, 'jug jivan', 'en');
+    expect(page.lines.map((line) => line.hit.heard)).toEqual([
+      { first: 0, last: 1, nearness: 0.5 },
+      undefined,
+      undefined,
+    ]);
   });
 });
 

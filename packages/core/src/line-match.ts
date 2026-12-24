@@ -144,6 +144,18 @@ export function phraseSegments(line: string, compareTo: string, term: string): L
     .map((text, i) => ({ text, match: i % 2 === 0 && matched[i / 2]! }));
 }
 
+/**
+ * Where a search by sound landed on a line. The database says (search_shabads),
+ * because the rule that matched the two spellings is there and nowhere else.
+ */
+export interface HeardWords {
+  /** The first and last of the words, counting from 0 those with a letter in them. */
+  first: number;
+  last: number;
+  /** How alike the words sound to what was typed, up to 1. */
+  nearness: number;
+}
+
 /** A BaniDB line, as far as matching it goes. */
 export interface LineHit {
   verseId: number;
@@ -154,6 +166,8 @@ export interface LineHit {
   source?: { english?: string; sourceId?: string };
   writer?: { english?: string };
   pageNo?: number;
+  /** Set when the line was found by its sound: the term is spelled some other way. */
+  heard?: HeardWords;
 }
 
 /** What a line reads in the language being searched. */
@@ -165,6 +179,20 @@ export function lineTextIn(hit: LineHit, script: SearchScript): string {
 
 const anyMarked = (parts: LineSegment[]) => parts.some((part) => part.match);
 
+/** The line with the words a search by sound landed on marked. */
+function heardSegments(line: string, { first, last }: HeardWords): LineSegment[] {
+  let word = -1;
+  return line
+    .trim()
+    .split(/(\s+)/)
+    .map((text) => {
+      // The verse bars and verse numbers are not counted, as in findMatch.
+      if (!/\p{L}/u.test(text)) return { text, match: false };
+      word++;
+      return { text, match: word >= first && word <= last };
+    });
+}
+
 /**
  * A line as shown in `script`, with the words the term landed on marked. English
  * words may have matched the translation rather than the line, and then the
@@ -172,6 +200,7 @@ const anyMarked = (parts: LineSegment[]) => parts.some((part) => part.match);
  */
 export function hitSegments(hit: LineHit, term: string, script: SearchScript): LineSegment[] {
   const line = lineTextIn(hit, script);
+  if (hit.heard) return heardSegments(line, hit.heard);
   const trimmed = term.trim();
   const letters = lineSegments(line, trimmed, script);
   if (anyMarked(letters)) return letters;
@@ -192,6 +221,9 @@ function matchesByText(item: Playable, term: string, script: SearchScript): bool
   return texts.some((text) => text?.toLowerCase().includes(needle));
 }
 
+/** What was found by its letters or as typed is nearer than anything found by sound. */
+const nearnessOf = (hit: LineHit) => hit.heard?.nearness ?? Infinity;
+
 /**
  * Search results in the order to show them, and the headings that go before some.
  *
@@ -199,9 +231,14 @@ function matchesByText(item: Playable, term: string, script: SearchScript): bool
  * however many recordings it has: that line is why they are here, and their
  * titles may share no letters with what was typed. The rest come first, with no
  * heading: their own title or ragi is the match, or they are titled by the line.
- * Groups keep the order their first recording arrived in, which is most played
- * first. A later page joins a heading already on screen, so this runs over
- * everything loaded rather than page by page.
+ * Groups keep the order their first recording arrived in, which is nearest first
+ * and then most played. A later page joins a heading already on screen, so this
+ * runs over everything loaded rather than page by page.
+ *
+ * A line found by its sound is the exception among the titles: it may only be
+ * something like what was typed. At the top it would push the line that was meant
+ * below it, and after a ragi's recordings it would pass for one of them. So it goes
+ * under a heading, in its turn, once anything nearer is there.
  */
 export function groupByLine(
   items: Playable[],
@@ -220,9 +257,18 @@ export function groupByLine(
   // Decided per shabad: its recordings stay together even when only some of them
   // are titled by the matched line, rather than one at the top and the rest below.
   const grouped = new Set<number>();
+  // The nearest there is, but for a title that was only heard: two of those can both
+  // stay at the top, where they are in order.
+  let nearest = 0;
   for (const item of items) {
     const hit = lineOf(item);
     if (hit && hit.verseId !== item.mainVerseId) grouped.add(hit.shabadId);
+    else if (hit?.heard) continue;
+    nearest = Math.max(nearest, hit ? nearnessOf(hit) : Infinity);
+  }
+  for (const item of items) {
+    const hit = lineOf(item);
+    if (hit && nearnessOf(hit) < nearest) grouped.add(hit.shabadId);
   }
   const plain: Playable[] = [];
   const groups = new Map<number, Playable[]>();

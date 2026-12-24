@@ -53,6 +53,11 @@ export const searchRowSchema = z.object({
   gurmukhi: z.string().nullable(),
   gurmukhi_keys: z.string().nullable(),
   roman: z.string().nullable(),
+  // The words are null for a line found any way but by its sound. Missing, not only
+  // null, from a database that has not had 20261224000000_search_by_sound yet.
+  nearness: z.number().nullish(),
+  first_word: z.number().nullish(),
+  last_word: z.number().nullish(),
 });
 
 /** A row of `new_shabads`. The counts are one per date asked about, and the same on every row. */

@@ -237,7 +237,9 @@ export async function searchPage(
   const { data, error } = await client.rpc('search_shabads', {
     letters: [...letters].length >= MIN_FIRST_LETTERS ? letters : '',
     words: term,
-    script,
+    // English is also compared by its sound, which has to be asked for: an app that does
+    // not know a line was only heard lists it above the one that was typed.
+    script: script === 'en' ? 'sound' : script,
     page_from: from,
     page_size: PAGE_SIZE,
   });
@@ -259,6 +261,10 @@ export async function searchPage(
                   gurmukhi: row.gurmukhi_keys ?? undefined,
                 },
                 transliteration: { english: row.roman ?? undefined },
+                heard:
+                  row.nearness == null || row.first_word == null || row.last_word == null
+                    ? undefined
+                    : { first: row.first_word, last: row.last_word, nearness: row.nearness },
               },
             },
           ]

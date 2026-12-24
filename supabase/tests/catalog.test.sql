@@ -76,6 +76,8 @@ select set_eq(
     'random_shabads(integer)',
     'register_play(uuid)',
     'search_shabads(text,text,text,integer,integer)',
+    -- search_shabads runs as whoever searches, and calls it.
+    'roman_sound(text)',
 
     -- Trigger functions: executable by PUBLIC, but Postgres refuses to call a
     -- trigger function outside a trigger and PostgREST does not expose one,
