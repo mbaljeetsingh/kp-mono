@@ -37,7 +37,7 @@ export default function RagiScreen() {
               <ChevronLeft size={16} color={colors.mutedForeground} />
               <Text className="text-sm text-muted-foreground">Back</Text>
             </Pressable>
-            <Text className="font-display text-[28px] leading-8 text-foreground">{name}</Text>
+            <Text className="font-display text-[28px] leading-[38px] text-foreground">{name}</Text>
           </View>
         }
         renderItem={({ item, index }) => (
@@ -59,7 +59,9 @@ export default function RagiScreen() {
             <ShabadRowSkeletons />
           ) : query.isPending ? null : (
             <Text className="px-3 py-8 text-sm text-muted-foreground">
-              Nothing tagged for this ragi yet.
+              {query.isError
+                ? 'Could not load these shabads.'
+                : 'Nothing tagged for this ragi yet.'}
             </Text>
           )
         }

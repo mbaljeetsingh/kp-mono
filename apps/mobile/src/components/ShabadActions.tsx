@@ -37,7 +37,7 @@ import { useSession } from '~/lib/session';
 import { supabase } from '~/lib/supabase';
 import { shareRendition } from '~/lib/share';
 import { useColors } from '~/lib/theme';
-import { useShownTitle } from '~/lib/title-script';
+import { useOpenRagi } from '~/lib/use-open-ragi';
 
 export function ShabadActions({
   item,
@@ -49,7 +49,7 @@ export function ShabadActions({
   onClose: () => void;
 }) {
   const colors = useColors();
-  const router = useRouter();
+  const openRagi = useOpenRagi();
   const { favorites, userId } = useSession();
   const playlists = usePlaylists(supabase, Boolean(userId));
   const { addItem, create } = usePlaylistMutations(supabase, userId);
@@ -68,7 +68,7 @@ export function ShabadActions({
       playlists={playlists.data ?? []}
       addItem={addItem}
       create={create}
-      router={router}
+      openRagi={openRagi}
       colors={colors}
     />
   );
@@ -84,7 +84,7 @@ function Sheet({
   playlists,
   addItem,
   create,
-  router,
+  openRagi,
   colors,
 }: {
   item: Playable;
@@ -96,10 +96,10 @@ function Sheet({
   playlists: { id: string; name: string }[];
   addItem: ReturnType<typeof usePlaylistMutations>['addItem'];
   create: ReturnType<typeof usePlaylistMutations>['create'];
-  router: ReturnType<typeof useRouter>;
+  openRagi: ReturnType<typeof useOpenRagi>;
   colors: ReturnType<typeof useColors>;
 }) {
-  const title = useShownTitle(item);
+  const router = useRouter();
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const downloads = useDownloads();
@@ -120,11 +120,9 @@ function Sheet({
         {/* Stops a tap inside the sheet from dismissing it. */}
         <Pressable className="rounded-t-2xl bg-popover pb-8 pt-2" onPress={() => {}}>
           <View className="flex-row items-center gap-2 px-4 pb-2">
-            <ShabadTitle
-              item={item}
-              numberOfLines={1}
-              className="flex-1 font-display-medium text-lg text-foreground"
-            />
+            <View className="min-w-0 flex-1">
+              <ShabadTitle item={item} className="text-foreground" />
+            </View>
             <Pressable
               onPress={onClose}
               accessibilityLabel="Close"
@@ -141,7 +139,7 @@ function Sheet({
             <Pressable
               onPress={() => {
                 onClose();
-                router.push({ pathname: '/ragi/[name]', params: { name: item.artist ?? '' } });
+                openRagi(item.artist ?? '');
               }}
               className="flex-row items-center gap-3 px-4 py-3 active:bg-accent"
             >
@@ -183,7 +181,7 @@ function Sheet({
               const s = playerStore.getState();
               const position = s.current?.id === item.id ? s.position : 0;
               onClose();
-              void shareRendition(item, position, title);
+              void shareRendition(item, position);
             }}
             className="flex-row items-center gap-3 px-4 py-3 active:bg-accent"
           >

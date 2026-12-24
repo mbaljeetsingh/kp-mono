@@ -26,7 +26,9 @@ export function OfflineNotice() {
     <Screen offlineBanner={false} className="flex-1 bg-background">
       <View className="flex-1 items-center justify-center gap-3 px-8">
         <WifiOff size={32} color={colors.mutedForeground} />
-        <Text className="font-display text-[22px] leading-7 text-foreground">You’re offline</Text>
+        <Text className="font-display text-[22px] leading-[30px] text-foreground">
+          You’re offline
+        </Text>
         <Text className="text-center text-[15px] leading-5 text-muted-foreground">
           Your downloads still play.
         </Text>

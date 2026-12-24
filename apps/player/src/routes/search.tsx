@@ -19,9 +19,10 @@ import { RagiShelf } from '~/components/RagiCard';
 import { SearchEmptyState } from '~/components/SearchEmptyState';
 import { SearchField } from '~/components/SearchField';
 import { ShabadList } from '~/components/ShabadList';
+import { ShelfHeader } from '~/components/Shelf';
 import { useRecentSearches } from '~/lib/recent-searches';
+import { useSearchScript } from '~/lib/search-script';
 import { supabase } from '~/lib/supabase';
-import { useTitleScript } from '~/lib/title-script';
 
 const RAGI_LIMIT = 8;
 
@@ -31,7 +32,7 @@ export function SearchRoute() {
   const [term] = useDebounceValue(typed, 120);
   const navigate = useNavigate();
   const { save } = useRecentSearches();
-  const [script] = useTitleScript();
+  const [script] = useSearchScript();
   const min = minSearchLength(script);
   const ready = term.length >= min;
 
@@ -48,8 +49,9 @@ export function SearchRoute() {
 
   return (
     <section className="flex flex-col gap-6">
-      {/* A desktop searches from the header; a phone has no room there. */}
-      <SearchField autoFocus className="sm:hidden" />
+      {/* A desktop searches from the header; a phone has no room there. Not focused
+          for them: the keyboard would cover what there is to browse. */}
+      <SearchField className="sm:hidden [&_input]:h-11" />
 
       {/* Said rather than left blank: a search box that does nothing for one
           character reads as broken. */}
@@ -64,7 +66,7 @@ export function SearchRoute() {
           {ragis.length ? <RagiShelf artists={ragis} onPick={() => save(term)} /> : null}
 
           <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium">Shabads</h2>
+            <ShelfHeader title="Shabads" />
             {results.isRefetchError ? (
               <p className="px-1 text-sm text-muted-foreground">Could not refresh these results.</p>
             ) : null}

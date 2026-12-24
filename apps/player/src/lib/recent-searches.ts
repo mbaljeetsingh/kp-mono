@@ -15,14 +15,14 @@ import {
 import { useEffect } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
 
-import { useTitleScript } from '~/lib/title-script';
+import { useSearchScript } from '~/lib/search-script';
 
 const KEY = 'kp:recent-searches';
 const OWNER_KEY = 'kp:recent-searches-owner';
 const NONE: RecentSearches = { en: [], pa: [] };
 
 export function useRecentSearches() {
-  const [script] = useTitleScript();
+  const [script] = useSearchScript();
   const [searches, setSearches] = useLocalStorage<RecentSearches>(KEY, NONE, {
     deserializer: parseRecentSearches,
   });

@@ -15,7 +15,7 @@ special access.
 > the body that runs Sri Harmandir Sahib.
 >
 > Everything in the app works without an account. An account only syncs saved
-> shabads and playlists between devices.
+> shabads, playlists and recently played between devices.
 >
 > No sign-in is needed to review the app. To check accounts, create one from
 > Library → account button (top right) → Sign in → Create one.

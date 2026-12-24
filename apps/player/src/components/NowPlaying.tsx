@@ -24,8 +24,6 @@ import { SeekBar } from '~/components/SeekBar';
 import { ShabadTitle } from '~/components/ShabadTitle';
 import { ShareButton } from '~/components/ShareButton';
 import { usePlayer } from '~/lib/player';
-import { useTitleScript } from '~/lib/title-script';
-import { titleIn } from '@kp/core';
 
 /**
  * `transport` is false for the desktop panel.
@@ -46,7 +44,6 @@ function Body({
   header?: boolean;
 }) {
   const current = usePlayer((s) => s.current);
-  const [script] = useTitleScript();
   const [tab, setTab] = useState('lyrics');
   if (!current) return null;
 
@@ -60,9 +57,7 @@ function Body({
         <div className="flex items-center gap-3 px-4 pb-3">
           <PlayableArt item={current} className="size-14 rounded-lg text-2xl" />
           <div className="min-w-0 flex-1">
-            <p className="truncate font-medium">
-              <ShabadTitle item={current} />
-            </p>
+            <ShabadTitle item={current} />
             {current.artist ? (
               <Link
                 to="/ragis/$name"
@@ -132,7 +127,7 @@ function Body({
             {current.isLive ? null : (
               <FavoriteButton
                 id={current.id}
-                name={titleIn(current, script)}
+                name={current.title}
                 className="absolute left-0 top-1/2 size-10 -translate-y-1/2"
               />
             )}
@@ -181,12 +176,14 @@ export function NowPlayingSheet({
 /** The desktop panel. Same body, no sheet around it. */
 export function NowPlayingPanel() {
   const current = usePlayer((s) => s.current);
+  // Quick listen's own page shows the line that is playing, and wants the width.
+  const lines = usePlayer((s) => s.quick !== null && !s.quick.done);
   /*
    * Nothing playing, no panel. The body already renders nothing then, but the
    * column around it stayed: a bordered, empty 20rem strip taking a quarter
    * of the window from the list a first-time visitor is choosing from.
    */
-  if (!current) return null;
+  if (!current || lines) return null;
   return (
     <aside className="hidden w-80 shrink-0 flex-col border-l border-border py-4 lg:flex">
       {/* No header and no transport: the bar directly below already carries

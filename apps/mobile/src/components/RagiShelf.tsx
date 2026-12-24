@@ -31,8 +31,8 @@ export function RagiShelf({ artists, onPick }: { artists: Artist[]; onPick?: () 
           <ArtTile
             name={a.display_name ?? a.name}
             src={artistPhotoUrl(a.photo_path)}
-            size={88}
-            rounded={44}
+            size={84}
+            rounded={42}
           />
           <Text numberOfLines={2} className="text-center text-xs text-foreground">
             {a.display_name ?? a.name}

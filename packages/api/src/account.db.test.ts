@@ -5,7 +5,7 @@
  * breaks is silent and destructive: one foreign key on cascade instead of set
  * null and deleting an account deletes the archive timings that person tagged.
  * Only the real FKs can show that, so this signs up a throwaway account, gives
- * it something personal (a favorite, a playlist) and something shared (a
+ * it something personal (a favorite, a playlist, a play) and something shared (a
  * draft and a published rendition — the set null fires the renditions
  * triggers, and a published row is where one of them could refuse), deletes
  * it, and checks which survived.
@@ -143,6 +143,10 @@ it('takes the personal things and keeps the shared work, author removed', async 
   expect(fav.error, fav.error?.message).toBeNull();
   const list = await leaver.from('playlists').insert({ user_id: leaverId, name: TAG });
   expect(list.error, list.error?.message).toBeNull();
+  const played = await leaver
+    .from('recent_plays')
+    .insert({ user_id: leaverId, rendition_id: published!.id });
+  expect(played.error, played.error?.message).toBeNull();
 
   expect(await deleteOwnAccount(leaver)).toEqual({});
 
@@ -161,8 +165,8 @@ it('takes the personal things and keeps the shared work, author removed', async 
     .single();
   expect(live.data).toEqual({ status: 'published', created_by: null });
 
-  // The profile is gone — and with it, by cascade, the favorite and the
-  // playlist (a key that did not cascade would have failed the delete).
+  // The profile is gone — and with it, by cascade, the favorite, the playlist and
+  // the play (a key that did not cascade would have failed the delete).
   const profile = await admin.from('profiles').select('id').eq('id', leaverId);
   expect(profile.data).toEqual([]);
 

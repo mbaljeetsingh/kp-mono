@@ -14,10 +14,9 @@ import { Platform, Share } from 'react-native';
 // release.
 export const SITE_ORIGIN = 'https://kirtanplayer.com';
 
-export async function shareRendition(item: Playable, position: number, title: string) {
+export async function shareRendition(item: Playable, position: number) {
+  const { title } = item;
   const url = shareUrl(item, position, SITE_ORIGIN);
-  // The title as the sharer sees it: someone reading ਪੰਜਾਬੀ shares the
-  // Gurmukhi, and the person they send it to most likely reads it too.
   const text = item.subtitle ? `${title} · ${item.subtitle}` : title;
   try {
     // iOS takes the link separately and shows it as a card — put it in the

@@ -1,49 +1,39 @@
 /**
- * A rendition's title as a line of text, in the script the listener chose.
+ * A rendition's title: the line in Gurmukhi, and in English under it.
  *
- * A whole `Text` rather than a span inside one, unlike the web: React Native
- * cannot switch font family part-way through a line without nesting, and the
- * line's own classes (size, colour, weight) belong to the caller. The Gurmukhi
- * gets the Gurbani face and `accessibilityLanguage="pa"` — VoiceOver then reads
- * it in a Punjabi voice — and only the Gurmukhi does: a rendition with none
- * keeps its roman title in the line's own face.
+ * Both, because half of those listening read one and half the other, and a menu to
+ * pick between them was one more thing to find. The Gurmukhi gets the Gurbani face
+ * and `accessibilityLanguage="pa"`, so VoiceOver reads it in a Punjabi voice. A
+ * rendition with no shabad linked has only its English.
  *
- * The caller's own face and weight come off first. A second family class
- * resolves by stylesheet order, not by the order written, so a sheet's
- * `font-display-medium` would otherwise be what decides the Gurmukhi's face;
- * and each Gurbani weight is its own family, which global.css says never to stack a
- * weight on (iOS happens to ignore a row's `font-medium`; that is luck, not
- * the contract).
- *
- * `gurmukhiClassName` replaces `className` outright where the line needs more:
- * the full player's, where Noto Serif Gurmukhi's sihari and bihari rise above
- * Newsreader's leading and had their tops clipped.
+ * `className` is for colour. Each weight of the Gurbani face is a family of its own,
+ * and global.css says never to stack a weight on one.
  */
-import { showsGurmukhi, type Playable } from '@kp/core';
-import { Text, type TextProps } from 'react-native';
+import type { Playable } from '@kp/core';
+import { Text } from 'react-native';
 
-import { useTitleScript } from '~/lib/title-script';
+import { cn } from '~/lib/utils';
 
-const FACE =
-  /(^|\s)font-(display(-medium)?|thin|extralight|light|normal|medium|semibold|bold|extrabold|black)(?=\s|$)/g;
-
-export function ShabadTitle({
-  item,
-  className,
-  gurmukhiClassName = className,
-  ...props
-}: TextProps & { item: Playable; className?: string; gurmukhiClassName?: string }) {
-  const [script] = useTitleScript();
-  const gurmukhi = showsGurmukhi(item, script);
+export function ShabadTitle({ item, className }: { item: Playable; className?: string }) {
+  if (!item.titleGurmukhi) {
+    return (
+      <Text numberOfLines={1} className={cn('text-[15px] leading-[20px]', className)}>
+        {item.title}
+      </Text>
+    );
+  }
   return (
-    <Text
-      {...props}
-      accessibilityLanguage={gurmukhi ? 'pa' : undefined}
-      className={
-        gurmukhi ? `${(gurmukhiClassName ?? '').replace(FACE, '$1')} font-gurbani` : className
-      }
-    >
-      {gurmukhi ? item.titleGurmukhi : item.title}
-    </Text>
+    <>
+      <Text
+        accessibilityLanguage="pa"
+        numberOfLines={1}
+        className={cn('font-gurbani text-[16.5px] leading-[25px]', className)}
+      >
+        {item.titleGurmukhi}
+      </Text>
+      <Text numberOfLines={1} className={cn('text-[13.5px] leading-[18px]', className)}>
+        {item.title}
+      </Text>
+    </>
   );
 }

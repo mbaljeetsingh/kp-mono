@@ -1,10 +1,8 @@
 import '../global.css';
 
-import { Newsreader_500Medium, Newsreader_600SemiBold } from '@expo-google-fonts/newsreader';
-import {
-  NotoSerifGurmukhi_400Regular,
-  NotoSerifGurmukhi_600SemiBold,
-} from '@expo-google-fonts/noto-serif-gurmukhi';
+// By weight: the package's index would bundle all seven.
+import { MuktaMahee_400Regular } from '@expo-google-fonts/mukta-mahee/400Regular';
+import { MuktaMahee_600SemiBold } from '@expo-google-fonts/mukta-mahee/600SemiBold';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
@@ -15,6 +13,7 @@ import { useEffect } from 'react';
 import gurbaniLipi from '../../assets/fonts/Gurb_rg.ttf';
 import { LockScreenArtwork } from '~/components/LockScreenArtwork';
 import { SplashHandoff } from '~/components/SplashHandoff';
+import '~/lib/focus';
 import { SessionProvider } from '~/lib/session';
 import { useColors } from '~/lib/theme';
 
@@ -47,10 +46,8 @@ const FONTS = {
   // Android looks a linked font up by its file name, not the name inside it, so
   // `font-gurmukhi` fell back to Latin there: the keys showed `a` instead of ੳ.
   GurbaniLipi: gurbaniLipi,
-  'Newsreader-Medium': Newsreader_500Medium,
-  'Newsreader-SemiBold': Newsreader_600SemiBold,
-  'NotoSerifGurmukhi-Regular': NotoSerifGurmukhi_400Regular,
-  'NotoSerifGurmukhi-SemiBold': NotoSerifGurmukhi_600SemiBold,
+  'MuktaMahee-Regular': MuktaMahee_400Regular,
+  'MuktaMahee-SemiBold': MuktaMahee_600SemiBold,
 };
 
 /*
@@ -95,6 +92,7 @@ export default function RootLayout() {
             content a resolved height, so flex:1 came out as zero — the scroll
             area collapsed and the transport sat directly under the header. */}
           <Stack.Screen name="now-playing" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="quick-listen" options={{ presentation: 'modal' }} />
           <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
         </Stack>
         {/* Over everything, for its second: the native splash, carried on. */}

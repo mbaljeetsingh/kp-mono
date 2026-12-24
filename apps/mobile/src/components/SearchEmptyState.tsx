@@ -1,56 +1,25 @@
 /**
- * Search before anything is typed, as the web's: the listener's recent searches,
- * then a way back to what they played, or the popular shabads if they have
- * played nothing.
+ * Search before anything is typed, as the web's: the listener's recent searches, then
+ * the archive to wander through, by the time of day, by shabad and by ragi.
  *
  * It scrolls in whatever the screen leaves it, so the Gurmukhi keys cover nothing
  * that cannot be reached, and it gets the room back when they close.
  */
 import { History, X } from 'lucide-react-native';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { ShabadRowSkeletons } from '~/components/ShabadRowSkeletons';
-import { RagisShelf, RecentShelf, Shelf, useRecentShelf } from '~/components/Shelves';
-import type { useShabadActions } from '~/lib/use-shabad-actions';
+import { DayParts } from '~/components/DayParts';
+import { ManyRagisShelf, RagisShelf } from '~/components/Shelves';
 import { useMiniPlayerSpace } from '~/lib/mini-player-space';
-import { usePlayer } from '~/lib/player';
 import { useRecentSearches } from '~/lib/recent-searches';
 import { useSearchKeys } from '~/lib/search-keys';
-import { useSession } from '~/lib/session';
+import { useSearchScript } from '~/lib/search-script';
 import { useColors } from '~/lib/theme';
-import { useTitleScript } from '~/lib/title-script';
 import { cn } from '~/lib/utils';
 
-const ROWS = 5;
-
-export function SearchEmptyState({
-  onMore,
-  onSearch,
-}: {
-  onMore: ReturnType<typeof useShabadActions>['onMore'];
-  onSearch: (term: string) => void;
-}) {
+export function SearchEmptyState({ onSearch }: { onSearch: (term: string) => void }) {
   const miniPlayerSpace = useMiniPlayerSpace();
   const setKeysOpen = useSearchKeys((s) => s.setKeysOpen);
-  const recentReady = usePlayer((s) => s.recentReady);
-  const recent = useRecentShelf();
-  const { recentSettled } = useSession();
-  // Playing a popular row makes this listener a returning one. Swapping the list
-  // out from under the row they just tapped would lose their place in it.
-  const [keepPopular, setKeepPopular] = useState(false);
-  // For that visit: this tab stays mounted while the listener is elsewhere.
-  useFocusEffect(useCallback(() => () => setKeepPopular(false), []));
-  const popular = (
-    <Shelf
-      title="Popular"
-      sort="popular"
-      onMore={onMore}
-      limit={ROWS}
-      onPlay={() => setKeepPopular(true)}
-    />
-  );
 
   return (
     <ScrollView
@@ -63,20 +32,8 @@ export function SearchEmptyState({
       contentContainerClassName="gap-6 pb-6 pt-2"
     >
       <RecentSearches onSearch={onSearch} />
-      {keepPopular ? (
-        popular
-      ) : recent.data?.length ? (
-        <RecentShelf onMore={onMore} limit={ROWS} />
-      ) : !recentReady || recent.isLoading || !recentSettled ? (
-        // Not Popular: it would flash up before a returning listener's own list.
-        <View className="px-2">
-          <ShabadRowSkeletons />
-        </View>
-      ) : recent.isError ? (
-        <Text className="px-5 text-sm text-muted-foreground">Could not load what you played.</Text>
-      ) : (
-        popular
-      )}
+      <DayParts />
+      <ManyRagisShelf />
       <RagisShelf />
     </ScrollView>
   );
@@ -85,7 +42,7 @@ export function SearchEmptyState({
 function RecentSearches({ onSearch }: { onSearch: (term: string) => void }) {
   const colors = useColors();
   const { terms, remove } = useRecentSearches();
-  const [script] = useTitleScript();
+  const [script] = useSearchScript();
   if (!terms.length) return null;
 
   return (

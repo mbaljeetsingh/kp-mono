@@ -17,10 +17,9 @@ import { useRef } from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop, Text } from 'react-native-svg';
 
-import { endpoints } from '~/components/ArtTile';
+import { endpoints, initialsSize } from '~/components/ArtTile';
 import { rememberTile, tileArtworkUrl, tileFile, tileKey } from '~/lib/lock-screen-art';
 import { playerActions, usePlayer } from '~/lib/player';
-import { useTitleScript } from '~/lib/title-script';
 
 /** Points; the PNG comes out at the screen's scale, so ~900px on a phone. */
 const SIZE = 300;
@@ -28,11 +27,10 @@ const SIZE = 300;
 /** Mounted once, at the root: draws the current shabad's tile when it has none yet. */
 export function LockScreenArtwork() {
   const current = usePlayer((s) => s.current);
-  const [script] = useTitleScript();
   const svg = useRef<Svg>(null);
 
   if (!current) return null;
-  const tile = playableTile(current, script);
+  const tile = playableTile(current);
   if (tileArtworkUrl(tile)) return null;
 
   const key = tileKey(tile);
@@ -46,7 +44,7 @@ export function LockScreenArtwork() {
         file.write(base64, { encoding: 'base64' });
         rememberTile(key, file.uri);
         // The item loaded before its tile existed; tell the lock screen again.
-        playerActions.retitle();
+        playerActions.reannounce();
       } catch {
         // No artwork is the same lock screen as before; nothing to recover.
       }
@@ -72,9 +70,9 @@ export function LockScreenArtwork() {
           textAnchor="middle"
           alignmentBaseline="central"
           fill="rgba(255,255,255,0.9)"
-          fontSize={SIZE * 0.3}
+          fontSize={initialsSize(SIZE, tile.gurmukhi)}
           // As ArtTile: each Gurbani weight is registered as its own family.
-          fontFamily={tile.gurmukhi ? 'NotoSerifGurmukhi-Regular' : undefined}
+          fontFamily={tile.gurmukhi ? 'MuktaMahee-SemiBold' : undefined}
           fontWeight={tile.gurmukhi ? undefined : '600'}
         >
           {tile.initials}

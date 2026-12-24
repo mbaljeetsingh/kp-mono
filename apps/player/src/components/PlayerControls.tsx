@@ -4,7 +4,7 @@
  * Shared because there is more than one of them now, and three states of a
  * repeat control typed out twice is three states that drift.
  */
-import { REPEAT_LABELS } from '@kp/core';
+import { isExcerpt, REPEAT_LABELS } from '@kp/core';
 import { Button } from '@kp/ui/button';
 import {
   LoaderCircle,
@@ -39,6 +39,8 @@ export function PlayerControls({
   const playing = usePlayer((s) => s.playing);
   const repeat = usePlayer((s) => s.repeat);
   const isLive = usePlayer((s) => s.current?.isLive === true);
+  // Ten lines in a row, then it stops: no order to shuffle and nothing to repeat.
+  const isLine = usePlayer((s) => isExcerpt(s.current));
   const shuffled = usePlayer((s) => s.shuffleOrder !== null);
   const { shuffle, pending: shufflePending } = usePlayerShuffle();
   // Audio streams from sgpc.net, so a tap can be followed by seconds of silence.
@@ -64,7 +66,7 @@ export function PlayerControls({
           className={cn(
             'rounded-full',
             shuffled ? 'text-primary' : 'text-muted-foreground',
-            isLive && 'invisible'
+            (isLive || isLine) && 'invisible'
           )}
         >
           <Shuffle />
@@ -119,7 +121,8 @@ export function PlayerControls({
           onClick={playerActions.cycleRepeat}
           className={cn(
             'rounded-full',
-            repeat === 'off' ? 'text-muted-foreground' : 'text-primary'
+            repeat === 'off' ? 'text-muted-foreground' : 'text-primary',
+            isLine && 'invisible'
           )}
         >
           <RepeatIcon />

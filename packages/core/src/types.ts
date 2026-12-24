@@ -26,12 +26,16 @@ export interface LineTiming {
 export interface Playable {
   /** Stable track id — never the URL, which changes when SGPC reorganises. */
   id: string;
-  /** The roman title: every rendition has one, and search reads it. */
+  /**
+   * The roman title: every rendition has one, and search reads it. It is the
+   * title wherever there is room for only one: the small player, the lock
+   * screen, a shared link.
+   */
   title: string;
   /**
-   * The same line in Gurmukhi (`name_gurmukhi`), for a listener who chose
-   * ਪੰਜਾਬੀ. Null with no shabad linked, and absent on a queue persisted before
-   * the column existed — `titleIn` falls back to `title` in both cases.
+   * The same line in Gurmukhi (`name_gurmukhi`), drawn above the roman one in a
+   * list. Null with no shabad linked, and absent on a queue persisted before the
+   * column existed; a row then has the roman title alone.
    */
   titleGurmukhi?: string | null;
   subtitle?: string;
@@ -52,9 +56,22 @@ export interface Playable {
    */
   lineTimings?: LineTiming[] | null;
   url: string;
+  /** The recording's date, `YYYY-MM-DD`. */
+  date?: string;
+  /**
+   * When it was sung, in seconds after midnight at Sri Harimandir Sahib
+   * (`sung_sec`). Only the lists that show it ask for it.
+   */
+  sungSec?: number;
   /** Set for a tagged segment; omitted to play the whole file. */
   startSec?: number;
   endSec?: number;
+  /**
+   * Set while only one line of the shabad plays (Quick listen): where the whole
+   * of it starts and ends, `startSec` and `endSec` being the line's. See
+   * quick-listen.ts.
+   */
+  full?: { startSec: number; endSec: number };
   /**
    * A broadcast rather than a recording. A flag rather than an id comparison
    * because there are forty stations now and every control that treats live

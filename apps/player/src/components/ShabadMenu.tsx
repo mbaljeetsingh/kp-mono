@@ -22,15 +22,20 @@ import { toast } from 'sonner';
 import { useSession } from '~/lib/session';
 import { supabase } from '~/lib/supabase';
 import { playerActions } from '~/lib/player';
-import { useShownTitle } from '~/lib/title-script';
 
-export function ShabadMenu({ item }: { item: Playable }) {
+export function ShabadMenu({
+  item,
+  name,
+}: {
+  item: Playable;
+  /** What its row goes by: the shabad, or the ragi on a page that is all one shabad. */
+  name: string;
+}) {
   const navigate = useNavigate();
   const { userId, favorites, prompt, openNewPlaylist } = useSession();
   // Read out here so the menu item's handler closes over a string rather than
   // a property TypeScript will not narrow inside a callback.
   const artist = item.artist;
-  const title = useShownTitle(item);
   const playlists = usePlaylists(supabase, Boolean(userId));
   const { addItem } = usePlaylistMutations(supabase, userId);
 
@@ -40,7 +45,7 @@ export function ShabadMenu({ item }: { item: Playable }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon-sm" aria-label={`More for ${title}`} />}
+        render={<Button variant="ghost" size="icon-sm" aria-label={`More for ${name}`} />}
       >
         <MoreHorizontal />
       </DropdownMenuTrigger>
@@ -98,7 +103,7 @@ export function ShabadMenu({ item }: { item: Playable }) {
                 {playlist.name}
               </DropdownMenuItem>
             ))}
-            <DropdownMenuItem onClick={() => openNewPlaylist({ id: item.id, name: title })}>
+            <DropdownMenuItem onClick={() => openNewPlaylist({ id: item.id, name: item.title })}>
               <Plus />
               New playlist…
             </DropdownMenuItem>

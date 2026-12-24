@@ -145,6 +145,14 @@ export function createNativeAudioDriver(
     return { isLiveStream: true };
   }
 
+  /** The slice the lock screen was last told of. */
+  let told: NowPlaying['segment'];
+
+  function activate(nowPlaying?: NowPlaying) {
+    told = nowPlaying?.segment;
+    player?.setActiveForLockScreen(true, metadata(nowPlaying), lockScreenOptions(nowPlaying));
+  }
+
   function metadata(nowPlaying?: NowPlaying) {
     return (
       nowPlaying && {
@@ -160,9 +168,11 @@ export function createNativeAudioDriver(
       const id = ++loads;
       setTimeout(() => settle(id), SETTLE_TIMEOUT_MS);
 
-      const local = localSource(archiveUrl, nowPlaying?.segment);
+      // One line of a shabad plays from the file the whole of it is kept in.
+      const kept = nowPlaying?.whole ?? nowPlaying?.segment;
+      const local = localSource(archiveUrl, kept);
       const url = local ?? archiveUrl;
-      clockOffset = local ? (nowPlaying?.segment?.start ?? 0) : 0;
+      clockOffset = local ? (kept?.start ?? 0) : 0;
       const startAt = Math.max(0, recordingStartAt - clockOffset);
 
       if (player && url === loadedUrl) {
@@ -185,7 +195,7 @@ export function createNativeAudioDriver(
 
       // Without this Android stops background playback after about three
       // minutes. The metadata is what fills the lock screen and Control Center.
-      player.setActiveForLockScreen(true, metadata(nowPlaying), lockScreenOptions(nowPlaying));
+      activate(nowPlaying);
     },
     play() {
       // Mid-load, play once the shabad is in place rather than from wherever
@@ -200,8 +210,16 @@ export function createNativeAudioDriver(
     seek(seconds) {
       void player?.seekTo(Math.max(0, seconds - clockOffset));
     },
-    // The lock screen's title in the newly chosen script; the audio plays on.
+    // The title and artwork alone, unless the slice has moved: one line has become the
+    // whole shabad. The full call makes Android a new media session, and a tile drawn
+    // just as its playback service connected would have two being made at once, both
+    // under the same id, which crashes the app.
     announce(nowPlaying) {
+      const { segment } = nowPlaying;
+      if (segment?.start !== told?.start || segment?.end !== told?.end) {
+        activate(nowPlaying);
+        return;
+      }
       const m = metadata(nowPlaying);
       if (m) player?.updateLockScreenMetadata(m);
     },

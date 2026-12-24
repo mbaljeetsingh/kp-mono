@@ -159,21 +159,21 @@ body {
 }
 
 /*
- * The two faces the apps ship beyond the system stack.
+ * Mukta Mahee, the one face the apps ship beyond the system stack: titles — the
+ * app name, screen headings — and every line of Gurbani drawn from BaniDB, so
+ * the read-along stops depending on whichever Gurmukhi face the OS happens to
+ * have. Drawn as one family for both scripts, and the Gurmukhi of the Hukamnama
+ * app too. Two weights: 400, and 600 for titles and the line being sung.
  *
- * Newsreader carries titles — the app name, screen headings, the shabad title
- * in the player. Noto Serif Gurmukhi carries every line of Gurbani drawn from
- * BaniDB, so the read-along stops depending on whichever Gurmukhi face the OS
- * happens to have. Both load from Google Fonts via <link> in each app's
- * index.html (a stylesheet @import would land after first paint); the Expo app
- * bundles the same families through @expo-google-fonts and names them in its
- * own global.css, which is why the utilities live here per surface rather than
- * in tokens.css.
+ * It loads from Google Fonts via <link> in each app's index.html (a stylesheet
+ * @import would land after first paint); the Expo app bundles its own copy and
+ * names each weight in its own global.css, which is why the utilities live here
+ * per surface rather than in tokens.css.
  */
 @utility font-display {
-  font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+  font-family: 'Mukta Mahee', system-ui, sans-serif;
 }
 
 @utility font-gurbani {
-  font-family: 'Noto Serif Gurmukhi', 'Gurmukhi MN', serif;
+  font-family: 'Mukta Mahee', 'Gurmukhi Sangam MN', sans-serif;
 }

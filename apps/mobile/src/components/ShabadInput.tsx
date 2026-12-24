@@ -5,12 +5,14 @@
  * place, so nobody has to know that ਤ lives on `q`. They insert the GurbaniLipi
  * keys BaniDB's first-letter search wants, the same ones as the web's popover
  * and np-mono's keyboard. English keeps the phone's keyboard. The keys are their
- * own component because where they sit is the screen's to decide.
+ * own component because where they sit is the screen's to decide. The ਅ button in
+ * the field switches between the two.
  */
 import { GURMUKHI_BACKSPACE, GURMUKHI_KEY_LETTERS, GURMUKHI_KEYS } from '@kp/api';
-import type { TitleScript } from '@kp/core';
+import { otherScript, type SearchScript } from '@kp/core';
 import { ChevronDown, Delete, Keyboard, Search, X } from 'lucide-react-native';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Platform, Pressable, Text, View, type TextInput } from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import { initialWindowMetrics } from 'react-native-safe-area-context';
 
@@ -43,22 +45,42 @@ export function ShabadInput({
   value,
   onChangeText,
   script,
+  onScriptChange,
   placeholder,
-  autoFocus,
   onPress,
   onSubmit,
 }: {
   value: string;
   onChangeText: (next: string) => void;
-  script: TitleScript;
+  script: SearchScript;
+  onScriptChange: (next: SearchScript) => void;
   placeholder: string;
-  autoFocus?: boolean;
-  onPress?: () => void;
+  /** The field was pressed, or its letters switched: the Gurmukhi keys are wanted. */
+  onPress: () => void;
   /** The phone keyboard's search key. */
   onSubmit?: () => void;
 }) {
   const colors = useColors();
   const punjabi = script === 'pa';
+  const input = useRef<TextInput>(null);
+  const switched = useRef(false);
+
+  function switchLetters() {
+    // Which keyboard comes up is settled as the field takes the focus, so it lets
+    // go first, and takes it again once the switch has reached it.
+    switched.current = true;
+    input.current?.blur();
+    onScriptChange(otherScript(script));
+    // What is typed means other letters now.
+    onChangeText('');
+    onPress();
+  }
+
+  useEffect(() => {
+    if (!switched.current) return;
+    switched.current = false;
+    input.current?.focus();
+  }, [script]);
 
   return (
     <View className="justify-center">
@@ -66,9 +88,9 @@ export function ShabadInput({
         <Search size={16} color={colors.mutedForeground} />
       </View>
       <Input
+        ref={input}
         value={value}
         onChangeText={onChangeText}
-        autoFocus={autoFocus}
         placeholder={placeholder}
         placeholderTextColor={colors.mutedForeground}
         autoCorrect={false}
@@ -84,7 +106,9 @@ export function ShabadInput({
         // Only once there is something to draw in it: React Native draws the
         // placeholder in the field's font, and GurbaniLipi would garble it.
         className={cn(
-          'h-11 pl-9 pr-10',
+          // Said for a tablet too, where the field is shorter than the ਅ button.
+          'h-11 pl-9 sm:h-11',
+          value ? 'pr-[78px]' : 'pr-11',
           // Android's Gurmukhi faces carry their weight high in the line.
           punjabi && (Platform.OS === 'android' ? 'pb-0 pt-1' : 'py-0'),
           // Each centred by eye: the system Gurmukhi of the placeholder and
@@ -101,11 +125,33 @@ export function ShabadInput({
           accessibilityRole="button"
           accessibilityLabel="Clear search"
           hitSlop={6}
-          className="absolute right-1 size-9 items-center justify-center"
+          className="absolute right-[42px] size-9 items-center justify-center"
         >
           <X size={16} color={colors.mutedForeground} />
         </Pressable>
       ) : null}
+      <Pressable
+        onPress={switchLetters}
+        accessibilityRole="switch"
+        accessibilityLabel="Gurmukhi letters"
+        accessibilityState={{ checked: punjabi }}
+        hitSlop={6}
+        className={cn(
+          'absolute right-1.5 size-[32px] items-center justify-center rounded-full active:opacity-70',
+          punjabi ? 'bg-primary' : 'bg-accent'
+        )}
+      >
+        <Text
+          allowFontScaling={false}
+          accessibilityLanguage="pa"
+          className={cn(
+            'font-gurbani-semibold text-[16px]',
+            punjabi ? 'text-primary-foreground' : 'text-foreground'
+          )}
+        >
+          ਅ
+        </Text>
+      </Pressable>
     </View>
   );
 }

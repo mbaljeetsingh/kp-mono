@@ -11,7 +11,7 @@
  * between skipping forward and starting a new list.
  */
 import { fetchSuggestionGroups } from '@kp/api';
-import { upNext } from '@kp/core';
+import { isExcerpt, upNext } from '@kp/core';
 
 import { playerActions, playerStore } from '~/lib/player';
 import { supabase } from '~/lib/supabase';
@@ -23,11 +23,13 @@ export async function skipToNext(): Promise<void> {
   const state = playerStore.getState();
   const current = state.current;
 
-  // Still somewhere to go, nothing to suggest past, or a broadcast — all three
-  // are the player's own skip, and it already knows what each of them means.
+  // Still somewhere to go, nothing to suggest past, a broadcast, or the last line
+  // of a Quick listen, which is where that ends — all of them are the player's own
+  // skip, and it already knows what each of them means.
   if (
     !current ||
     current.isLive ||
+    isExcerpt(current) ||
     upNext({ items: state.items, index: state.index, repeat: state.repeat }).length
   ) {
     playerActions.next();
@@ -49,8 +51,11 @@ export async function skipToNext(): Promise<void> {
   // was, and the second would overwrite the first's append, swallowing a press.
   if (skipping) return;
   skipping = true;
+  // Something put on while they load is what the listener wants now, not a step past it.
+  const wanted = state.ask();
   try {
     const groups = await fetchSuggestionGroups(supabase, current);
+    if (!wanted()) return;
     const items = groups.flatMap((g) => g.items);
     if (!items.length) {
       playerActions.next();

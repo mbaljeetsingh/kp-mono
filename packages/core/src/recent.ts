@@ -22,10 +22,11 @@ export const RECENT_SHELF_FETCH = 12;
 
 /**
  * The list with this item at the front. Only a published rendition counts: a
- * broadcast has no row to fetch back, and neither does a whole raw file.
+ * broadcast has no row to fetch back, and neither does a whole raw file. Nor
+ * does one line of a shabad: ten of those would push out what was listened to.
  */
 export function withRecent(ids: readonly string[], item: Playable): readonly string[] {
-  if (item.isLive || item.startSec === undefined) return ids;
+  if (item.isLive || item.full || item.startSec === undefined) return ids;
   return [item.id, ...ids.filter((id) => id !== item.id)].slice(0, RECENT_LIMIT);
 }
 
@@ -38,6 +39,31 @@ export function mergeRecent(
   second: readonly string[]
 ): readonly string[] {
   return [...first, ...second.filter((id) => !first.includes(id))].slice(0, RECENT_LIMIT);
+}
+
+/**
+ * The list in the order somebody is looking at it: `rows` as they are now, `shown`
+ * the ids on their screen.
+ *
+ * Playing from Recently played put that shabad first, so the rows moved under the
+ * finger, and moved again with each one the queue went on to. A row already on
+ * screen stays where it is. One that is not goes ahead of them if it was played
+ * since, and after them if it only moved up when another dropped out. Its place
+ * among them tells which: a play goes to the front of `rows`.
+ */
+export function steadyOrder<T extends { id: string }>(
+  rows: readonly T[],
+  shown: readonly string[]
+): T[] {
+  const at = new Map(shown.map((id, index) => [id, index]));
+  const isNew = (row: T) => !at.has(row.id);
+  const kept = rows.filter((row) => !isNew(row));
+  const end = rows.indexOf(kept.at(-1)!) + 1;
+  return [
+    ...rows.slice(0, end).filter(isNew),
+    ...kept.sort((a, b) => at.get(a.id)! - at.get(b.id)!),
+    ...rows.slice(end).filter(isNew),
+  ];
 }
 
 /**

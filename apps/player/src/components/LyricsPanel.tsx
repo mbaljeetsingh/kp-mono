@@ -17,13 +17,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlayer } from '~/lib/player';
 import { BANIDB_BASE } from '~/lib/links';
 import { useReadAlongOptions } from '~/lib/read-along-options';
-import { useTitleScript } from '~/lib/title-script';
+import { useSearchScript } from '~/lib/search-script';
 import { cn } from '~/lib/utils';
 
 const LINE_SIZE: Record<ReadAlongTextSize, string> = {
-  small: 'text-base leading-7',
-  medium: 'text-lg leading-8',
-  large: 'text-2xl leading-10',
+  small: 'text-[17px] leading-7',
+  medium: 'text-[19px] leading-8',
+  large: 'text-[26px] leading-10',
 };
 
 /**
@@ -39,7 +39,7 @@ const LINE_SIZE: Record<ReadAlongTextSize, string> = {
 const READER_HOLD_MS = 8000;
 
 export function LyricsPanel({ className }: { className?: string }) {
-  const [script] = useTitleScript();
+  const [script, setScript] = useSearchScript();
   const current = usePlayer((s) => s.current);
   const position = usePlayer((s) => s.position);
   const [options] = useReadAlongOptions();
@@ -140,6 +140,7 @@ export function LyricsPanel({ className }: { className?: string }) {
         <ShabadSearch
           base={BANIDB_BASE}
           script={script}
+          onScriptChange={setScript}
           placeholder={script === 'pa' ? 'ਪਹਿਲੇ ਅੱਖਰ ਲਿਖੋ…' : undefined}
           onSelect={(chosen) =>
             current && setPick({ trackId: current.id, shabadId: chosen.shabadId })
@@ -212,7 +213,7 @@ export function LyricsPanel({ className }: { className?: string }) {
               {options.transliteration && line.transliteration?.english ? (
                 <span
                   className={cn(
-                    'mt-0.5 block font-sans text-xs italic',
+                    'mt-0.5 block font-sans text-xs font-normal italic',
                     isLit ? 'text-muted-foreground' : 'text-verse-translation'
                   )}
                 >
@@ -222,7 +223,7 @@ export function LyricsPanel({ className }: { className?: string }) {
               {line.translation?.en?.bdb ? (
                 <span
                   className={cn(
-                    'mt-0.5 block font-sans text-xs',
+                    'mt-0.5 block font-sans text-xs font-normal',
                     // verse-translation is 3.8:1 on the lit line's blue.
                     isLit ? 'text-muted-foreground' : 'text-verse-translation'
                   )}

@@ -25,7 +25,7 @@ import { useColors } from '~/lib/theme';
 function confirmDeleteAccount() {
   Alert.alert(
     'Delete your account?',
-    'Your favorites and playlists are deleted with it. Shabads you tagged stay in the archive without your name. This cannot be undone.',
+    'Your favorites, playlists and recently played are deleted with it. Shabads you tagged stay in the archive without your name. This cannot be undone.',
     [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -94,7 +94,7 @@ export function AccountButton() {
           <Pressable className="rounded-t-2xl bg-popover pb-8 pt-2" onPress={() => {}}>
             <View className="flex-row items-center gap-2 px-4 pb-2">
               <View className="min-w-0 flex-1">
-                <Text className="font-display-medium text-lg text-foreground">
+                <Text className="font-display text-lg text-foreground">
                   {userId ? 'Account' : 'Not signed in'}
                 </Text>
                 <Text numberOfLines={1} className="text-sm text-muted-foreground">

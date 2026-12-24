@@ -1,8 +1,8 @@
 /**
  * The whole archive, paged, in the order the listener picks.
  *
- * Home carries short shelves; this is where the endless lists belong. Each
- * shelf's "See all" lands here already sorted its way — as on the web
+ * Home carries short shelves; this is where the endless list belongs, and the
+ * first shelf's "See all" lands here — as on the web
  * (apps/player/src/routes/shabads.tsx).
  */
 import { useShabads, type ShabadSort } from '@kp/api';
@@ -51,7 +51,9 @@ export default function AllShabadsScreen() {
               <ChevronLeft size={16} color={colors.mutedForeground} />
               <Text className="text-sm text-muted-foreground">Home</Text>
             </Pressable>
-            <Text className="font-display text-[28px] leading-8 text-foreground">All shabads</Text>
+            <Text className="font-display text-[28px] leading-[38px] text-foreground">
+              All shabads
+            </Text>
             <View accessibilityRole="tablist" className="flex-row gap-1">
               {SORTS.map((s) => (
                 <Pressable
@@ -97,7 +99,9 @@ export default function AllShabadsScreen() {
           query.isLoading ? (
             <ShabadRowSkeletons />
           ) : query.isPending ? null : (
-            <Text className="px-3 py-8 text-sm text-muted-foreground">Nothing published yet.</Text>
+            <Text className="px-3 py-8 text-sm text-muted-foreground">
+              {query.isError ? 'Could not load these shabads.' : 'Nothing published yet.'}
+            </Text>
           )
         }
         ListFooterComponent={

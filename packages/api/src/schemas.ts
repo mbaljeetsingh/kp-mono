@@ -41,6 +41,8 @@ export const shabadRowSchema = z.object({
   duration_sec: z.union([z.number(), z.string()]).nullish(),
   play_count: z.number().nullish(),
   date: z.string().nullish(),
+  /** Seconds after midnight; there only when a list that shows it asked. */
+  sung_sec: z.number().nullish(),
   created_at: z.string().nullish(),
 });
 
@@ -53,6 +55,22 @@ export const searchRowSchema = z.object({
   roman: z.string().nullable(),
 });
 
+/** A row of `new_shabads`. The counts are one per date asked about, and the same on every row. */
+export const newRowSchema = z.object({
+  shabad: shabadRowSchema,
+  new_counts: z.array(z.number()),
+  new_ragis: z.array(z.number()),
+});
+
+/** One shabad and how many ragis have sung it, with a few of them for the card. */
+export const manyRagisSchema = z.object({
+  shabad_id: z.number(),
+  name: z.string(),
+  name_gurmukhi: z.string().nullish(),
+  ragis: z.number(),
+  faces: z.array(z.object({ name: z.string(), photo: z.string().nullish() })),
+});
+
 export const artistSchema = z.object({
   name: z.string(),
   display_name: z.string().nullish(),
@@ -61,6 +79,7 @@ export const artistSchema = z.object({
 
 export type ShabadRow = z.infer<typeof shabadRowSchema>;
 export type Artist = z.infer<typeof artistSchema>;
+export type ManyRagis = z.infer<typeof manyRagisSchema>;
 
 /**
  * Parse a list, dropping rows that do not fit rather than failing the page.

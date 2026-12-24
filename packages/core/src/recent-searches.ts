@@ -7,11 +7,11 @@
  * Each language keeps its own list. A Punjabi term is GurbaniLipi keystrokes,
  * which read as nonsense among English ones and search for nothing there.
  */
-import type { TitleScript } from './title-script';
+import type { SearchScript } from './search-script';
 
 export const RECENT_SEARCH_LIMIT = 5;
 
-export type RecentSearches = Record<TitleScript, readonly string[]>;
+export type RecentSearches = Record<SearchScript, readonly string[]>;
 
 const NONE: RecentSearches = { en: [], pa: [] };
 
@@ -36,7 +36,7 @@ export function recentSearchesLeftBehind(owner: string | null, userId: string | 
 export function parseRecentSearches(raw: string | null | undefined): RecentSearches {
   if (!raw) return NONE;
   try {
-    const parsed = JSON.parse(raw) as Partial<Record<TitleScript, unknown>> | null;
+    const parsed = JSON.parse(raw) as Partial<Record<SearchScript, unknown>> | null;
     return { en: terms(parsed?.en), pa: terms(parsed?.pa) };
   } catch {
     return NONE;
@@ -44,7 +44,7 @@ export function parseRecentSearches(raw: string | null | undefined): RecentSearc
 }
 
 /** Case separates GurbaniLipi keys (`h` and `H` are different letters), but not English. */
-function same(a: string, b: string, script: TitleScript): boolean {
+function same(a: string, b: string, script: SearchScript): boolean {
   return script === 'pa' ? a === b : a.toLowerCase() === b.toLowerCase();
 }
 
@@ -52,7 +52,7 @@ function same(a: string, b: string, script: TitleScript): boolean {
 export function withRecentSearch(
   searches: RecentSearches,
   term: string,
-  script: TitleScript
+  script: SearchScript
 ): RecentSearches {
   const list = searches[script].filter((other) => !same(other, term, script));
   return { ...searches, [script]: [term, ...list].slice(0, RECENT_SEARCH_LIMIT) };
@@ -61,7 +61,7 @@ export function withRecentSearch(
 export function withoutRecentSearch(
   searches: RecentSearches,
   term: string,
-  script: TitleScript
+  script: SearchScript
 ): RecentSearches {
   return { ...searches, [script]: searches[script].filter((other) => other !== term) };
 }

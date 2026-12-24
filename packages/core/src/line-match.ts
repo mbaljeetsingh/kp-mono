@@ -6,7 +6,7 @@
  * a title that shares no letters with what was typed. The rules are np-mono's
  * tested ones (shabad-search.ts), reduced to the two scripts this app searches.
  */
-import type { TitleScript } from './title-script';
+import type { SearchScript } from './search-script';
 import type { Playable } from './types';
 
 /**
@@ -67,7 +67,7 @@ const toCarriers = (text: string) =>
   [...text.normalize('NFD').replace(/\p{M}/gu, '')].map((c) => VOWEL_CARRIERS[c] ?? c);
 
 /** A typed term as the letters to find: its keys read as Gurmukhi, or roman as it is. */
-function needleOf(term: string, script: TitleScript): string[] {
+function needleOf(term: string, script: SearchScript): string[] {
   if (script === 'en') return [...term.toLowerCase()];
   return toCarriers([...term].map((c) => GURMUKHI_KEY_LETTERS[c] ?? c).join(''));
 }
@@ -77,13 +77,13 @@ function needleOf(term: string, script: TitleScript): string[] {
  * spaces and so cannot be initials. packages/aligner/fill_lines.py writes the
  * other side of this.
  */
-export function searchLetters(term: string, script: TitleScript): string {
+export function searchLetters(term: string, script: SearchScript): string {
   const trimmed = term.trim();
   return /\s/.test(trimmed) ? '' : needleOf(trimmed, script).join('');
 }
 
 /** The words of a line the term's letters landed on, and where they begin. */
-function findMatch(line: string, term: string, script: TitleScript) {
+function findMatch(line: string, term: string, script: SearchScript) {
   const words = line
     .trim()
     .split(/\s+/)
@@ -107,7 +107,7 @@ function findMatch(line: string, term: string, script: TitleScript) {
 }
 
 /** Whether the term's letters open the line, rather than turning up inside it. */
-export function matchesLineStart(line: string, term: string, script: TitleScript): boolean {
+export function matchesLineStart(line: string, term: string, script: SearchScript): boolean {
   return findMatch(line, term, script)?.atStart ?? false;
 }
 
@@ -117,7 +117,7 @@ export interface LineSegment {
 }
 
 /** The line in runs of matched and unmatched text. Whole words: a split word would lose its vowel signs. */
-export function lineSegments(line: string, term: string, script: TitleScript): LineSegment[] {
+export function lineSegments(line: string, term: string, script: SearchScript): LineSegment[] {
   const found = findMatch(line, term, script);
   if (!found) return [{ text: line, match: false }];
   return line
@@ -157,7 +157,7 @@ export interface LineHit {
 }
 
 /** What a line reads in the language being searched. */
-export function lineTextIn(hit: LineHit, script: TitleScript): string {
+export function lineTextIn(hit: LineHit, script: SearchScript): string {
   return script === 'en'
     ? (hit.transliteration?.english ?? '')
     : (hit.verse?.unicode ?? hit.verse?.gurmukhi ?? '');
@@ -170,7 +170,7 @@ const anyMarked = (parts: LineSegment[]) => parts.some((part) => part.match);
  * words may have matched the translation rather than the line, and then the
  * translation is what shows, because the line would not explain the result.
  */
-export function hitSegments(hit: LineHit, term: string, script: TitleScript): LineSegment[] {
+export function hitSegments(hit: LineHit, term: string, script: SearchScript): LineSegment[] {
   const line = lineTextIn(hit, script);
   const trimmed = term.trim();
   const letters = lineSegments(line, trimmed, script);
@@ -186,7 +186,7 @@ export function hitSegments(hit: LineHit, term: string, script: TitleScript): Li
 }
 
 /** Whether a recording's own title or ragi holds the term: it needs no line to explain it. */
-function matchesByText(item: Playable, term: string, script: TitleScript): boolean {
+function matchesByText(item: Playable, term: string, script: SearchScript): boolean {
   const needle = term.trim().toLowerCase();
   const texts = script === 'pa' ? [item.titleGurmukhi] : [item.title, item.subtitle, item.artist];
   return texts.some((text) => text?.toLowerCase().includes(needle));
@@ -207,7 +207,7 @@ export function groupByLine(
   items: Playable[],
   lines: { hit: LineHit }[] | undefined,
   term: string,
-  script: TitleScript
+  script: SearchScript
 ): { items: Playable[]; headings: Map<string, LineSegment[]> } {
   const bestLine = new Map<number, LineHit>();
   for (const { hit } of lines ?? []) {

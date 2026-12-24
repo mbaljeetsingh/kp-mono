@@ -1,38 +1,21 @@
 /** A ragi as a round portrait and a name — the directory, a shelf, search. */
 import type { Artist } from '@kp/api';
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-} from '@kp/ui/carousel';
+import { HOME_COPY } from '@kp/core';
+import { CarouselItem } from '@kp/ui/carousel';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 import { ArtTile } from '~/components/ArtTile';
+import { CarouselShelf } from '~/components/Shelf';
 import { artistPhotoUrl } from '~/lib/supabase';
-import { cn } from '~/lib/utils';
 
-export function RagiCard({
-  artist,
-  className,
-  onPick,
-}: {
-  artist: Artist;
-  className?: string;
-  onPick?: () => void;
-}) {
+export function RagiCard({ artist }: { artist: Artist }) {
   const name = artist.display_name ?? artist.name;
   return (
     <Link
       to="/ragis/$name"
       params={{ name: artist.name }}
-      onClick={onPick}
-      className={cn(
-        'flex flex-col items-center gap-2 rounded-xl p-3 text-center hover:bg-accent/50',
-        className
-      )}
+      className="flex flex-col items-center gap-2 rounded-xl p-3 text-center hover:bg-accent/50"
     >
       <ArtTile
         name={name}
@@ -45,14 +28,7 @@ export function RagiCard({
   );
 }
 
-/**
- * The Ragis shelf: one swipeable row, with arrows where there is a mouse.
- *
- * A carousel rather than a wrapping grid or a clipped row: a phone swipes it, a
- * mouse steps through it, and nothing is hidden — so keyboard focus never lands
- * on a card nobody can see. The arrows sit in the header rather than at the
- * row's edges, where the page's gutter would cut them off.
- */
+/** The Ragis shelf: round photos, sooner told apart than names are. */
 export function RagiShelf({
   artists,
   action,
@@ -63,22 +39,28 @@ export function RagiShelf({
   onPick?: () => void;
 }) {
   return (
-    <Carousel opts={{ align: 'start', slidesToScroll: 'auto' }}>
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <h2 className="flex-1 text-sm font-medium">Ragis</h2>
-          <span className="text-xs text-muted-foreground hover:text-foreground">{action}</span>
-          <CarouselPrevious className="static hidden sm:inline-flex" />
-          <CarouselNext className="static hidden sm:inline-flex" />
-        </div>
-        <CarouselContent className="-mx-3 ml-0">
-          {artists.map((a) => (
-            <CarouselItem key={a.name} className="basis-auto pl-0">
-              <RagiCard artist={a} className="w-32" onPick={onPick} />
-            </CarouselItem>
-          ))}
-        </CarouselContent>
-      </section>
-    </Carousel>
+    <CarouselShelf title={HOME_COPY.ragis.title} action={action} className="-ml-2">
+      {artists.map((artist) => {
+        const name = artist.display_name ?? artist.name;
+        return (
+          <CarouselItem key={artist.name} className="basis-auto pl-2">
+            <Link
+              to="/ragis/$name"
+              params={{ name: artist.name }}
+              onClick={onPick}
+              className="flex w-[92px] flex-col items-center gap-2 rounded-xl py-1 text-center hover:opacity-80"
+            >
+              <ArtTile
+                name={name}
+                src={artistPhotoUrl(artist.photo_path)}
+                rounded="full"
+                className="size-[84px] text-2xl"
+              />
+              <span className="line-clamp-2 text-xs leading-4">{name}</span>
+            </Link>
+          </CarouselItem>
+        );
+      })}
+    </CarouselShelf>
   );
 }

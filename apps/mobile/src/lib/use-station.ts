@@ -5,21 +5,15 @@
  */
 import { stationPlayable, type Station } from '@kp/core';
 
-import { playerActions, usePlayer } from './player';
+import { usePlayable } from './player';
 
 export function useStation(station: Station) {
-  const playable = stationPlayable(station);
-  const isCurrent = usePlayer((s) => s.current?.id) === playable.id;
-  const playing = usePlayer((s) => s.playing);
-  // Set only by an explicit attempt — inferring it from "selected but not
-  // playing" is equally true of a station somebody deliberately stopped.
-  const connecting = usePlayer((s) => s.starting) === playable.id;
-
+  const { isCurrent, playing, starting, press } = usePlayable(stationPlayable(station));
   return {
     isCurrent,
     /** On air: the card draws Pause. */
-    onAir: isCurrent && playing,
-    connecting,
-    onPress: () => (isCurrent ? playerActions.toggle() : playerActions.play(playable)),
+    onAir: playing,
+    connecting: starting,
+    onPress: press,
   };
 }

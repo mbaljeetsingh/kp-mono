@@ -8,7 +8,6 @@
 import { artworkFor, playableTile, type Playable } from '@kp/core';
 import { useState } from 'react';
 
-import { useTitleScript } from '~/lib/title-script';
 import { cn } from '~/lib/utils';
 
 interface Props {
@@ -72,9 +71,11 @@ export function ArtTile({
         <span
           aria-hidden
           className={cn(
-            'select-none text-[0.7em] font-semibold text-white/90',
+            'select-none font-semibold text-white/90',
             // Letter-spacing pulls a Gurmukhi headline apart; the roman keeps it.
-            gurmukhi ? 'font-gurbani' : 'tracking-wide'
+            // The Gurmukhi is larger because its letters hang from a line, and
+            // fill less of their size than capitals do.
+            gurmukhi ? 'font-gurbani text-[0.9em]' : 'text-[0.7em] tracking-wide'
           )}
         >
           {initials}
@@ -86,6 +87,5 @@ export function ArtTile({
 
 /** A shabad's tile, by @kp/core's `playableTile` — the same tile the phone draws. */
 export function PlayableArt({ item, className }: { item: Playable; className?: string }) {
-  const [script] = useTitleScript();
-  return <ArtTile name={item.title} {...playableTile(item, script)} className={className} />;
+  return <ArtTile name={item.title} {...playableTile(item)} className={className} />;
 }

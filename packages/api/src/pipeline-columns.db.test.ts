@@ -16,13 +16,14 @@
  *     reviewers as the scanner's ("auto-publish candidate"), counted in the
  *     auto-publish trial's report (scan_draft_outcomes), and, once a reviewer
  *     deletes it, a scan_rejections row that stops the scanner suggesting that
- *     shabad on the recording ever again.
+ *     shabad on the recording ever again;
+ *   - published_at: a date years ahead, first under "Recently added" for good.
  *
  * Same rules as permissions.db.test.ts: local stack only, the seed contributor,
  * drafts only (nothing published, so nothing reaches align's queue), every row
- * tagged with this run. renditions_keep_pipeline_columns (20261210000000) resets
- * the four for anon and authenticated, so the write succeeds and the value is
- * not kept; a refusal would pass too. Rows are removed with the service key rather than as
+ * tagged with this run. renditions_keep_pipeline_columns (20261210000000,
+ * 20261223000000) resets the five for anon and authenticated, so the write
+ * succeeds and the value is not kept; a refusal would pass too. Rows are removed with the service key rather than as
  * the admin: a source='scan' row deleted by a signed-in person is recorded as
  * a rejection (record_scan_rejection), which no API role can undo; with the
  * service key auth.uid() is null and the trigger records nothing.
@@ -47,7 +48,7 @@ async function signedIn(email: string): Promise<{ db: SupabaseClient; id: string
   return { db, id: data.user.id };
 }
 
-type Column = 'line_timings' | 'play_count' | 'source' | 'scan_verdict';
+type Column = 'line_timings' | 'play_count' | 'source' | 'scan_verdict' | 'published_at';
 
 /** What a contributor's draft holds in each column when nobody but the pipeline writes it. */
 const UNTOUCHED: Record<Column, unknown> = {
@@ -55,6 +56,7 @@ const UNTOUCHED: Record<Column, unknown> = {
   play_count: 0,
   source: 'manual',
   scan_verdict: null,
+  published_at: null,
 };
 
 /** What the pipeline would write, forged. */
@@ -63,6 +65,7 @@ const FORGED: Record<Column, unknown> = {
   play_count: 1_000_000,
   source: 'scan',
   scan_verdict: { auto: true, confidence: 0.99, shabad_id: 1 },
+  published_at: '2099-01-01T00:00:00+00:00',
 };
 
 let service: SupabaseClient;
@@ -203,6 +206,7 @@ describe('a contributor cannot insert a draft carrying', () => {
   it('play_count', () => insertForged('play_count'));
   it("source = 'scan'", () => insertForged('source'));
   it('scan_verdict', () => insertForged('scan_verdict'));
+  it('published_at', () => insertForged('published_at'));
 });
 
 // The same, through UPDATE of the contributor's own draft.
@@ -211,6 +215,7 @@ describe('nor set on their own draft', () => {
   it('play_count', () => updateForged('play_count'));
   it("source = 'scan'", () => updateForged('source'));
   it('scan_verdict', () => updateForged('scan_verdict'));
+  it('published_at', () => updateForged('published_at'));
 });
 
 // The guard keeps what the pipeline wrote, and a re-cut must still clear it:
