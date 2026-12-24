@@ -12,9 +12,9 @@ import {
   highlightVerseId,
   inFull,
   isAligned,
+  joinedVerseSegments,
   playableTile,
   REPEAT_LABELS,
-  verseSegments,
   shuffleAction,
 } from '@kp/core';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -530,7 +530,7 @@ export default function NowPlayingScreen() {
               {lines.map((line) => (
                 <ReadAlongLine
                   key={line.verseId}
-                  segments={verseSegments(line, readAlong)}
+                  segments={joinedVerseSegments(line, readAlong)}
                   transliteration={
                     readAlong.transliteration ? line.transliteration?.english : undefined
                   }
