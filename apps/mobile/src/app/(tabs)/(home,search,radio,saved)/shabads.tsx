@@ -97,7 +97,9 @@ export default function AllShabadsScreen() {
           query.isLoading ? (
             <ShabadRowSkeletons />
           ) : query.isPending ? null : (
-            <Text className="px-3 py-8 text-sm text-muted-foreground">Nothing published yet.</Text>
+            <Text className="px-3 py-8 text-sm text-muted-foreground">
+              {query.isError ? 'Could not load these shabads.' : 'Nothing published yet.'}
+            </Text>
           )
         }
         ListFooterComponent={

@@ -138,7 +138,11 @@ function Queue({ className }: { className?: string }) {
       ) : null}
 
       {!suggestions.isLoading && !(suggestions.data ?? []).length ? (
-        <p className="px-1 py-4 text-sm text-muted-foreground">Nothing published yet to suggest.</p>
+        <p className="px-1 py-4 text-sm text-muted-foreground">
+          {suggestions.isError
+            ? 'Could not load suggestions.'
+            : 'Nothing published yet to suggest.'}
+        </p>
       ) : null}
     </div>
   );

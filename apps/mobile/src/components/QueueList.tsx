@@ -136,7 +136,9 @@ function Queue() {
       {/* Pending: a request held for a connection has not found nothing. */}
       {!suggestions.isPending && !(suggestions.data ?? []).length ? (
         <Text className="px-1 py-2 text-sm text-muted-foreground">
-          Nothing published yet to suggest.
+          {suggestions.isError
+            ? 'Could not load suggestions.'
+            : 'Nothing published yet to suggest.'}
         </Text>
       ) : null}
     </View>

@@ -59,7 +59,9 @@ export default function RagiScreen() {
             <ShabadRowSkeletons />
           ) : query.isPending ? null : (
             <Text className="px-3 py-8 text-sm text-muted-foreground">
-              Nothing tagged for this ragi yet.
+              {query.isError
+                ? 'Could not load these shabads.'
+                : 'Nothing tagged for this ragi yet.'}
             </Text>
           )
         }

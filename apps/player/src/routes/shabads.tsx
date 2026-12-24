@@ -43,14 +43,20 @@ export function ShabadsRoute() {
         </nav>
       </header>
 
-      <ShabadList
-        items={items}
-        // Pending, not loading: a request held for a connection is not loading.
-        loading={query.isPending || query.isFetchingNextPage}
-        hasMore={query.hasNextPage}
-        onLoadMore={() => void query.fetchNextPage()}
-        empty="Nothing published yet."
-      />
+      {query.isError && !query.data ? (
+        <p role="alert" className="text-sm text-destructive">
+          Could not load these shabads.
+        </p>
+      ) : (
+        <ShabadList
+          items={items}
+          // Pending, not loading: a request held for a connection is not loading.
+          loading={query.isPending || query.isFetchingNextPage}
+          hasMore={query.hasNextPage}
+          onLoadMore={() => void query.fetchNextPage()}
+          empty="Nothing published yet."
+        />
+      )}
     </section>
   );
 }
