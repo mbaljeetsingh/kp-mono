@@ -10,17 +10,7 @@
  */
 import { Link, Outlet, useLocation } from '@tanstack/react-router';
 import { Toaster } from '@kp/ui/sonner';
-import {
-  Github,
-  Heart,
-  House,
-  Library,
-  ListMusic,
-  Radio,
-  Search,
-  Shield,
-  Users,
-} from 'lucide-react';
+import { Library, Search } from 'lucide-react';
 
 import { AccountButton } from '~/components/AccountButton';
 import { NowPlayingPanel } from '~/components/NowPlaying';
@@ -29,28 +19,14 @@ import { NewPlaylistDialog } from '~/components/NewPlaylistDialog';
 import { PlayerBar } from '~/components/PlayerBar';
 import { BrandMark } from '~/components/BrandMark';
 import { AppBanner } from '~/components/AppBanner';
-import { StoreBadges } from '~/components/StoreBadges';
 import { SearchField } from '~/components/SearchField';
+import { HOME, RADIO, Sidebar } from '~/components/Sidebar';
 import { ThemeToggle } from '@kp/ui/app/theme-toggle';
-import { CONTRIBUTE_URL, GITHUB_URL, PRIVACY_URL } from '~/lib/links';
 import { usePlayerKeys } from '~/lib/keys';
 import { usePlayer } from '~/lib/player';
 import { usePageScroll } from '~/lib/scroll';
 import { useSession } from '~/lib/session';
 import { cn } from '~/lib/utils';
-
-/**
- * Search is not listed on a computer, where its box is always in the header and
- * a click in it opens the page. The ragi directory is a shelf on Home.
- */
-const HOME = { to: '/', label: 'Home', icon: House } as const;
-const RADIO = { to: '/radio', label: 'Radio', icon: Radio } as const;
-const MAIN = [HOME, RADIO] as const;
-
-const LIBRARY = [
-  { to: '/favorites', label: 'Saved', icon: Heart },
-  { to: '/playlists', label: 'Playlists', icon: ListMusic },
-] as const;
 
 /** The phone's, in the app's order. Library is Saved and Playlists together. */
 const TABS = [
@@ -83,94 +59,7 @@ export function RootLayout() {
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <div className="flex min-h-0 flex-1">
-        <nav className="hidden w-56 shrink-0 flex-col gap-1 border-r border-border p-4 sm:flex">
-          <Link to="/" className="mb-4 flex items-center gap-2">
-            <BrandMark className="size-7" />
-            <span className="font-display text-lg font-semibold">Kirtan Player</span>
-          </Link>
-
-          {MAIN.map(({ to, label, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-              activeProps={{ className: 'bg-accent text-foreground' }}
-              activeOptions={{ exact: to === '/' }}
-            >
-              <Icon className="size-4" />
-              {label}
-            </Link>
-          ))}
-
-          <p className="mt-4 px-3 text-[11px] uppercase tracking-wider text-muted-foreground">
-            Library
-          </p>
-          {LIBRARY.map(({ to, label, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-              activeProps={{ className: 'bg-accent text-foreground' }}
-            >
-              <Icon className="size-4" />
-              {label}
-            </Link>
-          ))}
-
-          {/* The player carries no editing UI: the archive grows in the
-              workbench and the code grows on GitHub, so this is where it says so. */}
-          <div className="mt-auto flex flex-col gap-2">
-            {/* Offers the app rather than asking for help, so it sits above the
-                ruled-off Contribute link, not in its stack. Phones get
-                AppBanner instead; this sidebar is hidden there. */}
-            <StoreBadges className="px-1" />
-            {/*
-              Ruled off above and below.
-
-              This is the one link in the sidebar that asks something of the
-              reader rather than offering them something, and the archive only
-              grows if it is taken up. Sitting in a stack with Source it read as
-              one more footer link; alone between two rules it reads as the
-              thing the app wants.
-
-              A new tab, because the workbench is another site: leaving in this
-              one would stop whatever is playing.
-            */}
-            <a
-              href={CONTRIBUTE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="my-1 flex items-center gap-2 border-y border-border py-3 pl-3 pr-2 text-sm font-medium text-primary hover:bg-primary/10"
-            >
-              <Users className="size-4 shrink-0" />
-              Contribute shabads
-            </a>
-            <a
-              href={GITHUB_URL}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-foreground"
-            >
-              <Github className="size-4" />
-              Source
-            </a>
-            {/* A static page in public/, not a route: the stores link to it,
-                and it moves to the landing page unchanged when there is one. */}
-            <a
-              href={PRIVACY_URL}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-foreground"
-            >
-              <Shield className="size-4" />
-              Privacy
-            </a>
-            {/* The sidebar has the width to say which account this is, so it
-                does; the phone header above does not, and keeps the circle. */}
-            <div className="flex items-center gap-1">
-              <div className="min-w-0 flex-1">
-                <AccountButton variant="row" />
-              </div>
-              <ThemeToggle />
-            </div>
-          </div>
-        </nav>
+        <Sidebar />
 
         <main ref={column} className="min-w-0 flex-1 overflow-y-auto">
           {/* The mark, which a phone had lost entirely: it lives in the

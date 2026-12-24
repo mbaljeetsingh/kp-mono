@@ -28,6 +28,16 @@ const LINE_SIZE: Record<ReadAlongTextSize, string> = {
 };
 
 /**
+ * The word before a closing mark, with the mark: `ਗਾਈਐ ॥`, `ਦਾਤੇ ॥੧॥`, `ਘਰੁ ੧ ॥`.
+ *
+ * Kept on one row. A browser may break before a `॥` and again after it, so a line that
+ * just missed fitting left the mark, or half of a `॥੨॥੨॥`, on a row of its own. Drawn as
+ * an inline block rather than `nowrap`: the counts that close a whole section are wider
+ * than the panel at the large size, and those still have to wrap.
+ */
+const CLOSING_MARK = /(\S+\s+(?:[੦-੯]+\s+)?[।॥][੦-੯।॥]*)/;
+
+/**
  * The panel is the reader's once they scroll it — for a while.
  *
  * A listener who scrolled down to read a later translation must not be yanked
@@ -211,7 +221,16 @@ export function LyricsPanel({ className }: { className?: string }) {
             >
               {verseSegments(line, options).map((segment, index) => (
                 <span key={index} className={segment.accent ? 'text-highlight' : undefined}>
-                  {segment.text}
+                  {segment.text.split(CLOSING_MARK).map((part, at) =>
+                    // A split with a capture puts what it matched at the odd places.
+                    at % 2 ? (
+                      <span key={at} className="inline-block">
+                        {part}
+                      </span>
+                    ) : (
+                      part
+                    )
+                  )}
                 </span>
               ))}
               {options.transliteration && line.transliteration?.english ? (
