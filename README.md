@@ -225,11 +225,11 @@ A build without the two `VITE_*` variables throws on first load, because
 - **No Web Audio** — the MP3s send no CORS headers, so waveforms and visualizers
   are unavailable without proxying. Playback and scrubbing are unaffected.
 - **Listening never requires an account.** Signing in (email + password, same
-  `auth.users` as admin) only moves favorites off one device and unlocks
-  playlists. Guests keep favorites in localStorage, and that list migrates into
-  the account on first sign-in. Player auth is client-side only — the Supabase
-  client persists no session on the server, so SSR renders every page
-  signed-out and personalises after hydration.
+  `auth.users` as admin) only moves favorites and recently played off one
+  device and unlocks playlists. Guests keep both lists in localStorage, and they
+  migrate into the account on first sign-in. Player auth is client-side only —
+  the Supabase client persists no session on the server, so SSR renders every
+  page signed-out and personalises after hydration.
 
 ## License
 

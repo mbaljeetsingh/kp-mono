@@ -83,8 +83,8 @@ export function DeleteAccountDialog({
             Delete your account?
           </DialogTitle>
           <DialogDescription>
-            Your favorites and playlists are deleted with it. Shabads you tagged stay in the archive
-            without your name. This cannot be undone.
+            Your favorites, playlists and recently played are deleted with it. Shabads you tagged
+            stay in the archive without your name. This cannot be undone.
           </DialogDescription>
           <p className="truncate text-xs text-subtle-foreground">Signed in as {email}</p>
         </DialogHeader>

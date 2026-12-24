@@ -1,48 +1,23 @@
 /**
- * Search before anything is typed: the listener's recent searches, then a way
- * back to what they played, or the popular shabads if they have played nothing.
+ * Search before anything is typed: the listener's recent searches, then the
+ * archive to wander through, by the time of day, by shabad and by ragi.
  */
 import { History, X } from 'lucide-react';
-import { useState } from 'react';
 
 import { Button } from '@kp/ui/button';
 
-import { ShabadRowSkeletons } from '~/components/ShabadRowSkeletons';
-import { RagisShelf, RecentShelf, Shelf, useRecentShelf } from '~/components/Shelves';
-import { usePlayer } from '~/lib/player';
+import { DayParts } from '~/components/DayParts';
+import { ManyRagisShelf, RagisShelf } from '~/components/Shelves';
 import { useRecentSearches } from '~/lib/recent-searches';
-import { useSession } from '~/lib/session';
-import { useTitleScript } from '~/lib/title-script';
+import { useSearchScript } from '~/lib/search-script';
 import { cn } from '~/lib/utils';
 
-const ROWS = 5;
-
 export function SearchEmptyState({ onSearch }: { onSearch: (term: string) => void }) {
-  const recentReady = usePlayer((s) => s.recentReady);
-  const recent = useRecentShelf();
-  const { recentSettled } = useSession();
-  // Playing a popular row makes this listener a returning one. Swapping the list
-  // out from under the row they just tapped would lose their place in it.
-  const [keepPopular, setKeepPopular] = useState(false);
-  const popular = (
-    <Shelf title="Popular" sort="popular" limit={ROWS} onPlay={() => setKeepPopular(true)} />
-  );
-
   return (
     <>
       <RecentSearches onSearch={onSearch} />
-      {keepPopular ? (
-        popular
-      ) : recent.data?.length ? (
-        <RecentShelf limit={ROWS} />
-      ) : !recentReady || recent.isLoading || !recentSettled ? (
-        // Not Popular: it would flash up before a returning listener's own list.
-        <ShabadRowSkeletons />
-      ) : recent.isError ? (
-        <p className="px-1 text-sm text-muted-foreground">Could not load what you played.</p>
-      ) : (
-        popular
-      )}
+      <DayParts />
+      <ManyRagisShelf across />
       <RagisShelf />
     </>
   );
@@ -50,7 +25,7 @@ export function SearchEmptyState({ onSearch }: { onSearch: (term: string) => voi
 
 function RecentSearches({ onSearch }: { onSearch: (term: string) => void }) {
   const { terms, remove } = useRecentSearches();
-  const [script] = useTitleScript();
+  const [script] = useSearchScript();
   if (!terms.length) return null;
 
   return (

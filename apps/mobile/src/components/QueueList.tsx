@@ -16,7 +16,6 @@ import { Pressable, Text, View } from 'react-native';
 import { PlayableArt } from '~/components/ArtTile';
 import { ShabadTitle } from '~/components/ShabadTitle';
 import { playerActions, usePlayer } from '~/lib/player';
-import { useShownTitle } from '~/lib/title-script';
 import { supabase } from '~/lib/supabase';
 import { useColors } from '~/lib/theme';
 
@@ -137,7 +136,9 @@ function Queue() {
       {/* Pending: a request held for a connection has not found nothing. */}
       {!suggestions.isPending && !(suggestions.data ?? []).length ? (
         <Text className="px-1 py-2 text-sm text-muted-foreground">
-          Nothing published yet to suggest.
+          {suggestions.isError
+            ? 'Could not load suggestions.'
+            : 'Nothing published yet to suggest.'}
         </Text>
       ) : null}
     </View>
@@ -154,15 +155,14 @@ function Row({
   onRemove?: () => void;
 }) {
   const colors = useColors();
-  const title = useShownTitle(item);
   return (
     <Pressable
       onPress={onPlay}
       className="flex-row items-center gap-3 rounded-lg px-1 py-2 active:bg-accent"
     >
-      <PlayableArt item={item} size={36} />
+      <PlayableArt item={item} size={44} />
       <View className="min-w-0 flex-1">
-        <ShabadTitle item={item} numberOfLines={1} className="text-sm text-foreground" />
+        <ShabadTitle item={item} className="text-foreground" />
         <Text numberOfLines={1} className="text-xs text-muted-foreground">
           {item.subtitle ?? item.artist}
         </Text>
@@ -170,7 +170,7 @@ function Row({
       {onRemove ? (
         <Pressable
           onPress={onRemove}
-          accessibilityLabel={`Remove ${title} from the queue`}
+          accessibilityLabel={`Remove ${item.title} from the queue`}
           hitSlop={8}
           className="size-8 items-center justify-center"
         >

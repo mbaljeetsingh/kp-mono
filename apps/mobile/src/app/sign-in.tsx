@@ -88,7 +88,7 @@ export default function SignInScreen() {
 
       {sentTo ? (
         <View className="gap-4 p-6 pt-2">
-          <Text className="font-display text-[28px] leading-8 text-foreground">
+          <Text className="font-display text-[28px] leading-[38px] text-foreground">
             Check your email
           </Text>
           <Text className="text-sm text-muted-foreground">
@@ -113,7 +113,7 @@ export default function SignInScreen() {
         </View>
       ) : (
         <View className="gap-4 p-6 pt-2">
-          <Text className="font-display text-[28px] leading-8 text-foreground">
+          <Text className="font-display text-[28px] leading-[38px] text-foreground">
             {mode === 'signin' ? 'Sign in' : 'Create an account'}
           </Text>
           <Text className="text-sm text-muted-foreground">

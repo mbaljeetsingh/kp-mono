@@ -70,9 +70,14 @@ select set_eq(
     -- The renditions read policy applies to anon and calls it, and EXECUTE is
     -- checked for whoever runs the query (function_execute_grants.sql).
     'authorize(app_permission)',
+    'many_ragis(integer,integer)',
+    'new_shabads(timestamp with time zone[],integer)',
+    'pick_shabads(integer,integer,integer,integer,numeric,numeric)',
     'random_shabads(integer)',
     'register_play(uuid)',
     'search_shabads(text,text,text,integer,integer)',
+    -- search_shabads runs as whoever searches, and calls it.
+    'roman_sound(text)',
 
     -- Trigger functions: executable by PUBLIC, but Postgres refuses to call a
     -- trigger function outside a trigger and PostgREST does not expose one,

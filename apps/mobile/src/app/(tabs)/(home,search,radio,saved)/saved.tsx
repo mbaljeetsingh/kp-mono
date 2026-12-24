@@ -39,7 +39,7 @@ function LibraryHeader({ shelf, onShelf }: { shelf: Shelf; onShelf: (shelf: Shel
   return (
     <View className="gap-3 px-5 pb-3 pt-3">
       <AppHeader />
-      <Text className="font-display text-[34px] leading-10 text-foreground">Library</Text>
+      <Text className="font-display text-[34px] leading-[46px] text-foreground">Library</Text>
       {online ? (
         <View accessibilityRole="tablist" className="flex-row gap-1">
           {(['saved', 'playlists', 'downloads'] as const).map((s) => (

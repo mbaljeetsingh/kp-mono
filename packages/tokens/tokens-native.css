@@ -38,6 +38,9 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-live: var(--live);
+  --color-live-card: var(--live-card);
+  --color-live-card-foreground: var(--live-card-foreground);
+  --color-live-card-mark: var(--live-card-mark);
   --color-success: var(--success);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -116,6 +119,14 @@
   --destructive: #c21717; /* colors-error */
   --destructive-foreground: #ffffff;
   --live: #c21717; /* indicator-red */
+  /*
+   * Sri Harimandir Sahib's radio card, the one card meant to be seen first: well
+   * darker than a light page and well lighter than a dark one. On --card it was
+   * 1.05:1 against the page, which is no card at all.
+   */
+  --live-card: #113979; /* accent-default */
+  --live-card-foreground: #ffffff; /* 11.1:1 */
+  --live-card-mark: #ff8a80; /* the LIVE dot: --live is 1.8:1 on the navy */
   --success: #1f7a17; /* was #22c55e, 2.3:1 */
   --border: #e2e8f0; /* border-default */
   --input: #cfd0d2; /* range-track */
@@ -180,6 +191,9 @@
     --destructive: #ef6461; /* their #c21717 is 2.9:1 as text */
     --destructive-foreground: #121720;
     --live: #ef5350;
+    --live-card: #203c6a; /* accent-muted, 1.6:1 on the page */
+    --live-card-foreground: #f0f2f4; /* 9.8:1 */
+    --live-card-mark: #ff8a80;
     --success: #22c55e; /* colors-success */
     --border: #282e37; /* border-muted — visible against the canvas, quiet on a card */
     --input: #384250; /* border-default */

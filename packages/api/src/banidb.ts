@@ -5,13 +5,13 @@
  * by the player's read-along, where a listener on a live broadcast can look up
  * what they are hearing for themselves.
  */
-import { lineTextIn, matchesLineStart, type LineHit, type TitleScript } from '@kp/core';
+import { lineTextIn, matchesLineStart, type LineHit, type SearchScript } from '@kp/core';
 import { useQuery } from '@tanstack/react-query';
 
 import { keys } from './keys';
 
 /**
- * The workbench's choice, for lack of a header language there. `searchtype` 0
+ * The workbench's own choice, which has a third way to ask. `searchtype` 0
  * is BaniDB's first-letter search from the start of a line, in Gurmukhi or the
  * GurbaniLipi keys that map onto it; 7 is first letters of the romanized line,
  * anywhere in it. Neither searches the translation: `peace` finds nothing on 7.
@@ -24,11 +24,11 @@ export const SEARCH_TYPES = [
 ] as const;
 
 /**
- * What a listener's language searches. First letters anywhere in a line, both
+ * What a listener's letters search. First letters anywhere in a line, both
  * ways: 1 takes Gurmukhi or GurbaniLipi keys, 7 roman letters. Anywhere, because
  * the line somebody hears is rarely the one a verse starts with.
  */
-export const LANGUAGE_SEARCH_TYPE: Record<TitleScript, number> = { en: 7, pa: 1 };
+export const LANGUAGE_SEARCH_TYPE: Record<SearchScript, number> = { en: 7, pa: 1 };
 
 /** First letters from the start of a line only: Gurmukhi or GurbaniLipi keys. */
 const LINE_START_SEARCH_TYPE = 0;
@@ -40,7 +40,7 @@ const LINE_START_SEARCH_TYPE = 0;
  * search, which wants the exact spelling: that needs vowels, so a physical
  * keyboard, as the on-screen keys are consonants only.
  */
-const WORD_SEARCH_TYPE: Record<TitleScript, number> = { en: 8, pa: 2 };
+const WORD_SEARCH_TYPE: Record<SearchScript, number> = { en: 8, pa: 2 };
 
 /**
  * Below this, initials match too much of Gurbani to be worth asking: `jj` is
@@ -115,7 +115,7 @@ async function readHits(base: string, term: string, searchType: number) {
 export async function firstLetterLines(
   base: string,
   term: string,
-  script: TitleScript
+  script: SearchScript
 ): Promise<LineMatches> {
   if (script === 'en') {
     const verses = await readHits(base, term, LANGUAGE_SEARCH_TYPE.en);
@@ -151,7 +151,7 @@ export async function firstLetterLines(
   };
 }
 
-async function wordLines(base: string, term: string, script: TitleScript): Promise<LineMatches> {
+async function wordLines(base: string, term: string, script: SearchScript): Promise<LineMatches> {
   const verses = await readHits(base, term, WORD_SEARCH_TYPE[script]);
   return { lines: verses.map((hit) => ({ hit, atStart: false })) };
 }
@@ -164,7 +164,7 @@ async function wordLines(base: string, term: string, script: TitleScript): Promi
 export async function linesMatching(
   base: string,
   term: string,
-  script: TitleScript
+  script: SearchScript
 ): Promise<LineMatches> {
   if (/\s/.test(term)) return wordLines(base, term, script);
   const found = await firstLetterLines(base, term, script);
@@ -172,7 +172,7 @@ export async function linesMatching(
 }
 
 /** The read-along's and the workbench's list: the best few lines to recognise. */
-export function useMatchingLines(base: string, term: string, script: TitleScript) {
+export function useMatchingLines(base: string, term: string, script: SearchScript) {
   const trimmed = term.trim();
   return useQuery({
     queryKey: keys.banidb.lines(script, trimmed),

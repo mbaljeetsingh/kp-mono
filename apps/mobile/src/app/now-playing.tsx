@@ -13,7 +13,6 @@ import {
   isAligned,
   playableTile,
   REPEAT_LABELS,
-  titleIn,
   verseSegments,
   shuffleAction,
 } from '@kp/core';
@@ -46,8 +45,7 @@ import { useReadAlongOptions } from '~/lib/read-along-options';
 import { SeekBar } from '~/components/SeekBar';
 import { DOCKED_KEYS_SPACE, GurmukhiKeysPanel } from '~/components/ShabadInput';
 import { ShabadSearch } from '~/components/ShabadSearch';
-import { ShabadTitle } from '~/components/ShabadTitle';
-import { useTitleScript } from '~/lib/title-script';
+import { useSearchScript } from '~/lib/search-script';
 import { useSession } from '~/lib/session';
 import { useIsOnline } from '~/lib/network';
 import { playerActions, usePlayer } from '~/lib/player';
@@ -55,6 +53,7 @@ import { usePlayerShuffle } from '~/lib/shuffle';
 import { shareRendition } from '~/lib/share';
 import { skipToNext } from '~/lib/skip';
 import { useColors } from '~/lib/theme';
+import { useOpenRagi } from '~/lib/use-open-ragi';
 
 /** BaniDB, direct on native: there is no browser origin to be blocked by CORS. */
 
@@ -63,9 +62,10 @@ const NO_LOOKUP = { term: '', keysOpen: false };
 export default function NowPlayingScreen() {
   const colors = useColors();
   const router = useRouter();
+  const openRagi = useOpenRagi();
 
   const current = usePlayer((s) => s.current);
-  const [script] = useTitleScript();
+  const [script] = useSearchScript();
   const [readAlong, setReadAlong] = useReadAlongOptions();
   const playing = usePlayer((s) => s.playing);
   // Audio streams from sgpc.net, so a tap can be followed by seconds of silence.
@@ -120,8 +120,14 @@ export default function NowPlayingScreen() {
     keysOpen: boolean;
   }>(NO_LOOKUP);
   const lookup = lookupFor.trackId === current?.id ? lookupFor : NO_LOOKUP;
+  // From what is there now, not what this render saw: switching letters empties the box
+  // and asks for the keys in one press, and the second put the old letters back.
   const updateLookup = (next: Partial<typeof lookup>) =>
-    setLookupFor({ ...lookup, ...next, trackId: current?.id });
+    setLookupFor((prev) => ({
+      ...(prev.trackId === current?.id ? prev : NO_LOOKUP),
+      ...next,
+      trackId: current?.id,
+    }));
   const keysUp = lookup.keysOpen && script === 'pa' && tab === 'lyrics' && !shabadId;
   const { favorites } = useSession();
 
@@ -256,7 +262,7 @@ export default function NowPlayingScreen() {
 
   const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat;
   // The tile's leading colour, so the screen and the art agree.
-  const glow = artworkFor(playableTile(current, script).seed).colors[0];
+  const glow = artworkFor(playableTile(current).seed).colors[0];
 
   return (
     <Screen edges={['top', 'bottom']} className="bg-background">
@@ -294,8 +300,8 @@ export default function NowPlayingScreen() {
                 onPress={() => favorites.toggle(current.id)}
                 accessibilityLabel={
                   favorites.has(current.id)
-                    ? `Remove ${titleIn(current, script)} from saved`
-                    : `Save ${titleIn(current, script)}`
+                    ? `Remove ${current.title} from saved`
+                    : `Save ${current.title}`
                 }
                 className="size-11 items-center justify-center"
               >
@@ -308,7 +314,7 @@ export default function NowPlayingScreen() {
               {/* Share, as the web's player has: a link that opens on this line
                   once you are a little way in. */}
               <Pressable
-                onPress={() => void shareRendition(current, position, titleIn(current, script))}
+                onPress={() => void shareRendition(current, position)}
                 accessibilityLabel="Share"
                 className="size-11 items-center justify-center"
               >
@@ -322,12 +328,30 @@ export default function NowPlayingScreen() {
       <View className="flex-row items-center gap-4 px-5 pb-4 pt-3">
         <PlayableArt item={current} size={112} rounded={16} />
         <View className="min-w-0 flex-1 gap-1.5">
-          <ShabadTitle
-            item={current}
-            numberOfLines={2}
-            className="font-display text-2xl leading-7 text-foreground"
-            gurmukhiClassName="pt-1.5 text-[22px] leading-9 text-foreground"
-          />
+          {/* The line in Gurmukhi, and in English under it, as a list's rows have it.
+              With more leading than the English: a sihari and a bihari rise above
+              the letters, and had their tops clipped. */}
+          {current.titleGurmukhi ? (
+            <View>
+              <Text
+                accessibilityLanguage="pa"
+                numberOfLines={2}
+                className="font-gurbani text-[22px] leading-[34px] text-foreground"
+              >
+                {current.titleGurmukhi}
+              </Text>
+              <Text numberOfLines={1} className="text-[15px] leading-[20px] text-foreground">
+                {current.title}
+              </Text>
+            </View>
+          ) : (
+            <Text
+              numberOfLines={2}
+              className="font-display text-2xl leading-[30px] text-foreground"
+            >
+              {current.title}
+            </Text>
+          )}
           {/* The one name on this screen worth following. It is a link here
               and plain text in a list row, which is the same rule on both:
               where a tap means "play this", the name stays out of the way;
@@ -336,16 +360,7 @@ export default function NowPlayingScreen() {
               name while the display name is the one worth reading. */}
           {current.artist ? (
             <Pressable
-              // Off the modal first, and pushed a frame later: while the modal
-              // is still focused the route resolves to the first tab, not the
-              // one the listener came from.
-              onPress={() => {
-                const name = current.artist ?? '';
-                router.back();
-                requestAnimationFrame(() =>
-                  router.push({ pathname: '/ragi/[name]', params: { name } })
-                );
-              }}
+              onPress={() => openRagi(current.artist ?? '')}
               accessibilityRole="link"
               accessibilityLabel={`Shabads by ${current.subtitle ?? current.artist}`}
               hitSlop={6}
@@ -414,6 +429,9 @@ export default function NowPlayingScreen() {
 
       <ScrollView
         ref={scroller}
+        // Or the first tap on a search result, or on the ਅ in the box, only puts the
+        // phone's keyboard down.
+        keyboardShouldPersistTaps="handled"
         onScrollBeginDrag={() => {
           onReaderDrag();
           // As Search: reading takes the letters away.

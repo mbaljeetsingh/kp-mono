@@ -1,7 +1,7 @@
 /**
  * How the read-along is set: transliteration, Larivaar and text size.
  *
- * The phone's version of the web's menu, as a sheet like LanguageSelector's. It
+ * The phone's version of the web's menu, as a sheet like ShabadActions. It
  * stays open on a choice so the lines above it can be compared, which is why
  * its backdrop is lighter than that sheet's.
  */
@@ -57,7 +57,7 @@ export function ReadAlongOptionsSheet({
           {/* Stops a tap inside the sheet from dismissing it. */}
           <Pressable className="rounded-t-2xl bg-popover pb-8 pt-2" onPress={() => {}}>
             <View className="flex-row items-center justify-between px-4 pb-2">
-              <Text className="font-display-medium text-lg text-foreground">Read along</Text>
+              <Text className="font-display text-lg text-foreground">Read along</Text>
               <Pressable
                 onPress={() => setOpen(false)}
                 accessibilityLabel="Close"

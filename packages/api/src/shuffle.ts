@@ -19,6 +19,7 @@ export interface ShuffleStore {
     index: number;
     current: Playable | null;
     shuffleOrder: readonly string[] | null;
+    ask(): () => boolean;
     toggleShuffle(): void;
     addRandomToQueue(rows: readonly Playable[]): void;
     playList(items: Playable[], index: number): void;
@@ -29,12 +30,14 @@ export function useShuffle(client: KpClient, store: ShuffleStore, onError?: () =
   const queryClient = useQueryClient();
   const { mutate, isError } = useMutation({
     mutationKey: MUTATION_KEY,
-    // The variable is what was playing at the press. A slow answer does nothing
-    // to a list the listener has changed since.
-    mutationFn: (_playing: string | undefined) => randomShabads(client, SHUFFLE_SIZE),
-    onSuccess: (rows, playing) => {
+    // Offline it fails, and says so, as every press that fetches (play.ts).
+    networkMode: 'always',
+    // The variable says whether the press is still the one wanted. A slow answer does
+    // nothing to a list the listener has changed since.
+    mutationFn: (_wanted: () => boolean) => randomShabads(client, SHUFFLE_SIZE),
+    onSuccess: (rows, wanted) => {
+      if (!wanted()) return;
       const state = store.getState();
-      if (state.current?.id !== playing) return;
       const action = shuffleAction(state);
       if (action === 'fetch') state.addRandomToQueue(rows);
       // An empty archive is a race rather than a state to explain.
@@ -49,7 +52,7 @@ export function useShuffle(client: KpClient, store: ShuffleStore, onError?: () =
     const action = shuffleAction(state);
     if (action === 'toggle') state.toggleShuffle();
     else if (action !== 'none' && !queryClient.isMutating({ mutationKey: MUTATION_KEY })) {
-      mutate(state.current?.id);
+      mutate(state.ask());
     }
   }, [mutate, queryClient, store]);
 

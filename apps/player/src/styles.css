@@ -21,3 +21,16 @@
  * this app's controls and it should read as one.
  */
 @custom-variant touch (@media (hover: none));
+
+/*
+ * A row's text, fading out under the buttons that come up over its end:
+ * `fade-under-16` for two of 32px. In the row instead, they hold their width open
+ * while nobody can see them, and in the 20rem panel that cut most names short.
+ */
+@utility fade-under-* {
+  mask-image: linear-gradient(
+    to left,
+    transparent calc(var(--spacing) * --value(integer)),
+    black calc(var(--spacing) * (--value(integer) + 6))
+  );
+}

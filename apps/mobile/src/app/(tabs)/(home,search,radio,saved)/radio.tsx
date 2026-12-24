@@ -11,57 +11,97 @@ import { FlatList, Linking, Pressable, Text, View } from 'react-native';
 
 import { AppHeader } from '~/components/AppHeader';
 import { OfflineNotice } from '~/components/OfflineNotice';
+import { PlayCircle } from '~/components/PlayCircle';
 import { Screen } from '~/components/Screen';
 import { useIsOnline } from '~/lib/network';
 import { useMiniPlayerSpace } from '~/lib/mini-player-space';
 import { useColors } from '~/lib/theme';
 import { useStation } from '~/lib/use-station';
+import { cn } from '~/lib/utils';
 
 function StationCard({ station }: { station: Station }) {
   const colors = useColors();
   const { isCurrent, onAir, connecting, onPress } = useStation(station);
+  // Pinned at the top, and the same radio card as on Home.
+  const featured = station.id === DEFAULT_STATION.id;
 
   return (
     <Pressable
       onPress={onPress}
-      className="mx-3 mb-2 flex-row items-center gap-3 rounded-2xl bg-card px-3 py-3 active:bg-accent"
+      className={cn(
+        'mx-3 mb-2 flex-row items-center gap-3 rounded-2xl px-3 py-3',
+        featured ? 'bg-live-card active:opacity-90' : 'bg-card active:bg-accent'
+      )}
     >
       <View
-        className={
-          isCurrent
-            ? 'size-11 items-center justify-center rounded-xl bg-primary-soft'
-            : 'size-11 items-center justify-center rounded-xl bg-secondary'
-        }
+        className={cn(
+          'size-11 items-center justify-center rounded-xl',
+          featured ? 'bg-white/15' : isCurrent ? 'bg-primary-soft' : 'bg-secondary'
+        )}
       >
-        <Radio size={20} color={isCurrent ? colors.primary : colors.mutedForeground} />
+        <Radio
+          size={20}
+          color={
+            featured
+              ? colors.liveCardForeground
+              : isCurrent
+                ? colors.primary
+                : colors.mutedForeground
+          }
+        />
       </View>
       <View className="min-w-0 flex-1 gap-0.5">
-        <Text numberOfLines={1} className="text-base font-medium text-foreground">
+        <Text
+          numberOfLines={1}
+          className={cn(
+            'text-base font-medium',
+            featured ? 'text-live-card-foreground' : 'text-foreground'
+          )}
+        >
           {station.name}
         </Text>
         {station.place ? (
-          <Text numberOfLines={1} className="text-[13px] leading-[18px] text-muted-foreground">
+          <Text
+            numberOfLines={1}
+            className={cn(
+              'text-[13px] leading-[18px]',
+              featured ? 'text-live-card-foreground opacity-80' : 'text-muted-foreground'
+            )}
+          >
             {station.place}
           </Text>
         ) : null}
       </View>
-      {connecting ? <Text className="text-xs text-subtle-foreground">Connecting…</Text> : null}
+      {connecting ? (
+        <Text
+          className={cn(
+            'text-xs',
+            featured ? 'text-live-card-foreground opacity-80' : 'text-subtle-foreground'
+          )}
+        >
+          Connecting…
+        </Text>
+      ) : null}
       {/* The whole card is the target; this is the affordance that says the
           card plays, and the one place the station's state is drawn — a pause
           glyph while it is the one on air. */}
-      <View
-        className={
-          onAir
-            ? 'size-10 items-center justify-center rounded-full bg-primary'
-            : 'size-10 items-center justify-center rounded-full bg-secondary'
-        }
-      >
-        {onAir ? (
-          <Pause size={18} color={colors.primaryForeground} fill={colors.primaryForeground} />
-        ) : (
-          <Play size={18} color={colors.foreground} fill={colors.foreground} />
-        )}
-      </View>
+      {featured ? (
+        <PlayCircle onLiveCard playing={onAir} size={40} />
+      ) : (
+        <View
+          className={
+            onAir
+              ? 'size-10 items-center justify-center rounded-full bg-primary'
+              : 'size-10 items-center justify-center rounded-full bg-secondary'
+          }
+        >
+          {onAir ? (
+            <Pause size={18} color={colors.primaryForeground} fill={colors.primaryForeground} />
+          ) : (
+            <Play size={18} color={colors.foreground} fill={colors.foreground} />
+          )}
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -89,7 +129,7 @@ export default function RadioScreen() {
           <View className="gap-3 px-5 pb-2 pt-3">
             <AppHeader />
             <View>
-              <Text className="font-display text-[34px] leading-10 text-foreground">Radio</Text>
+              <Text className="font-display text-[34px] leading-[46px] text-foreground">Radio</Text>
               <Text className="text-sm text-muted-foreground">
                 Live darbars, and feeds this archive does not hold.
               </Text>
@@ -99,7 +139,7 @@ export default function RadioScreen() {
         renderItem={({ item: section }) => (
           <View className="pt-2">
             {section.title ? (
-              <Text className="px-4 pb-2 pt-2 font-display text-[22px] leading-7 text-foreground">
+              <Text className="px-4 pb-2 pt-2 font-display text-[22px] leading-[30px] text-foreground">
                 {section.title}
               </Text>
             ) : null}

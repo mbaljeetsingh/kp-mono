@@ -9,20 +9,27 @@
  * literals, and wrapping createRoute in a function collapses all of it to
  * `"/" | "." | ".."`.
  */
-import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
+import { closeQuickListen } from '@kp/api';
+import { dayPartById } from '@kp/core';
+import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
 
+import { playerStore } from '~/lib/player';
 import { FavoritesRoute } from '~/routes/favorites';
 import { HomeRoute } from '~/routes/index';
+import { ManyRagisRoute } from '~/routes/many-ragis';
 import { PlaylistRoute } from '~/routes/playlist';
 import { PlaylistsRoute } from '~/routes/playlists';
+import { QuickListenRoute } from '~/routes/quick-listen';
 import { RadioRoute } from '~/routes/radio';
 import { RagiRoute } from '~/routes/ragi';
 import { RagisRoute } from '~/routes/ragis';
 import { RecentRoute } from '~/routes/recent';
 import { RootLayout } from '~/routes/root';
 import { SearchRoute } from '~/routes/search';
+import { ShabadRoute } from '~/routes/shabad';
 import { ShabadsRoute } from '~/routes/shabads';
 import { openSharedLink } from '~/routes/shared';
+import { TimeRoute } from '~/routes/time';
 
 const rootRoute = createRootRoute({ component: RootLayout });
 
@@ -44,6 +51,39 @@ const searchRoute = createRoute({
   validateSearch: (s: Record<string, unknown>): { q?: string } =>
     typeof s.q === 'string' ? { q: s.q } : {},
   component: SearchRoute,
+});
+const timeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/time/$part',
+  beforeLoad: ({ params }) => {
+    if (!dayPartById(params.part)) throw redirect({ to: '/search', replace: true });
+  },
+  component: TimeRoute,
+});
+const manyRagisRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/many-ragis',
+  component: ManyRagisRoute,
+});
+const shabadRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/shabad/$shabadId',
+  beforeLoad: ({ params }) => {
+    if (!/^\d{1,9}$/.test(params.shabadId)) throw redirect({ to: '/many-ragis', replace: true });
+  },
+  component: ShabadRoute,
+});
+const quickListenRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/quick-listen',
+  validateSearch: (s: Record<string, unknown>): { part?: string; shabad?: number } => ({
+    ...(typeof s.part === 'string' && dayPartById(s.part) ? { part: s.part } : {}),
+    ...(Number.isSafeInteger(s.shabad) ? { shabad: s.shabad as number } : {}),
+  }),
+  // The page closing, however it closes. Not an effect's clean-up, which also runs
+  // when React mounts the page twice in development.
+  onLeave: () => closeQuickListen(playerStore),
+  component: QuickListenRoute,
 });
 const ragisRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -93,6 +133,10 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   shabadsRoute,
   searchRoute,
+  timeRoute,
+  manyRagisRoute,
+  shabadRoute,
+  quickListenRoute,
   ragisRoute,
   ragiRoute,
   radioRoute,

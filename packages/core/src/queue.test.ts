@@ -170,6 +170,11 @@ describe('shuffling', () => {
     it('does nothing on a broadcast', () => {
       expect(shuffleAction({ ...state(2), current: { ...items[2]!, isLive: true } })).toBe('none');
     });
+
+    it('does nothing on a Quick listen, which would otherwise grow past its ten', () => {
+      const line = { ...items[2]!, full: { startSec: 0, endSec: 300 } };
+      expect(shuffleAction({ ...state(2), current: line })).toBe('none');
+    });
   });
 
   it('adds only what the queue does not already hold', () => {

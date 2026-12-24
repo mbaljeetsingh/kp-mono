@@ -15,14 +15,14 @@ import {
 import { useEffect } from 'react';
 import { useMMKVString } from 'react-native-mmkv';
 
+import { useSearchScript } from './search-script';
 import { mmkv } from './storage';
-import { useTitleScript } from './title-script';
 
 const KEY = 'kp:recent-searches';
 const OWNER_KEY = 'kp:recent-searches-owner';
 
 export function useRecentSearches() {
-  const [script] = useTitleScript();
+  const [script] = useSearchScript();
   const [raw, setRaw] = useMMKVString(KEY, mmkv);
 
   return {

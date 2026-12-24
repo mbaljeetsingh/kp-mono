@@ -28,6 +28,8 @@ export interface RenditionRow {
   line_timings?: unknown;
   start_sec?: number | string | null;
   end_sec?: number | string | null;
+  date?: string | null;
+  sung_sec?: number | null;
 }
 
 /**
@@ -67,6 +69,8 @@ export function toPlayable(row: RenditionRow): Playable {
     mainVerseId: row.main_verse_id ?? null,
     lineTimings: timings(row.line_timings),
     url: row.url,
+    date: row.date ?? undefined,
+    sungSec: row.sung_sec ?? undefined,
     startSec: seconds(row.start_sec),
     endSec: seconds(row.end_sec),
   };

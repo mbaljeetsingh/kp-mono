@@ -8,12 +8,13 @@
  * trip per keystroke for it would be the slower way to get the same rows.
  * Their names are roman, so Punjabi keystrokes are never held against them.
  *
- * The header language decides what is typed: roman letters, or GurbaniLipi keys
+ * The ਅ button in the box decides what is typed: roman letters, or GurbaniLipi keys
  * drawn in the GurbaniLipi font, as the read-along's search takes them.
  *
- * Nothing typed yet is a page of its own (SearchEmptyState). That is decided on
- * the box as it stands, not the debounced term, so the shelves leave with the
- * first keystroke and come back the moment the box is cleared.
+ * Nothing typed yet is a page of its own (SearchEmptyState), which is why the
+ * keyboard waits for a tap: it would cover the half of it that is for wandering.
+ * That is decided on the box as it stands, not the debounced term, so the shelves
+ * leave with the first keystroke and come back the moment the box is cleared.
  */
 import { minSearchLength, useArtists, useSearchResults } from '@kp/api';
 import type { Playable } from '@kp/core';
@@ -34,19 +35,17 @@ import { ShabadRowSkeletons } from '~/components/ShabadRowSkeletons';
 import { useMiniPlayerSpace } from '~/lib/mini-player-space';
 import { useRecentSearches } from '~/lib/recent-searches';
 import { useSearchKeys } from '~/lib/search-keys';
+import { useSearchScript } from '~/lib/search-script';
 import { useShabadActions } from '~/lib/use-shabad-actions';
 import { useIsOnline } from '~/lib/network';
 import { playerActions, usePlayer } from '~/lib/player';
 import { supabase } from '~/lib/supabase';
-import { useColors } from '~/lib/theme';
-import { useTitleScript } from '~/lib/title-script';
 import { cn } from '~/lib/utils';
 
 const RAGI_LIMIT = 8;
 
 export default function SearchScreen() {
   const miniPlayerSpace = useMiniPlayerSpace();
-  const colors = useColors();
   const { onMore, sheet } = useShabadActions();
   const term = useSearchKeys((s) => s.term);
   const setTerm = useSearchKeys((s) => s.setTerm);
@@ -55,7 +54,7 @@ export default function SearchScreen() {
   const setKeysAvailable = useSearchKeys((s) => s.setKeysAvailable);
   const [focused, setFocused] = useState(false);
   const [debounced] = useDebounceValue(term, 120);
-  const [script] = useTitleScript();
+  const [script, setScript] = useSearchScript();
   const { results: query, items, headings } = useSearchResults(supabase, debounced, script);
   const artists = useArtists(supabase);
   const currentId = usePlayer((s) => s.current?.id);
@@ -102,7 +101,7 @@ export default function SearchScreen() {
           value={term}
           onChangeText={setTerm}
           script={script}
-          autoFocus
+          onScriptChange={setScript}
           placeholder={script === 'pa' ? 'ਪਹਿਲੇ ਅੱਖਰ ਲਿਖੋ…' : 'Shabad first letters or ragi…'}
           onPress={() => setKeysOpen(true)}
           onSubmit={() => save(term)}
@@ -115,7 +114,7 @@ export default function SearchScreen() {
         {/* Said rather than left blank: a search box that does nothing for one
           character reads as broken. */}
         {!typed ? (
-          <SearchEmptyState onMore={onMore} onSearch={setTerm} />
+          <SearchEmptyState onSearch={setTerm} />
         ) : typed.length < min ? (
           <Text className="px-5 py-2 text-sm text-muted-foreground">
             Type at least {min} characters.

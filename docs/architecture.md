@@ -48,9 +48,10 @@ What is shared instead is the _vocabulary_. `packages/ui` and
 variables in `packages/tokens`, so `bg-primary` means one colour in a Vite build
 and in Metro. A component has a twin on the other side rather than a translation.
 
-The duplication that remains is about four components — ArtTile, ShabadRow,
-QueueList and the shabad search — against roughly four thousand lines of logic
-that genuinely are shared. That ratio is the whole argument for this shape.
+The duplication that remains is components: ArtTile, ShabadRow, QueueList, the
+shabad search, Home's shelves and Quick listen are each drawn twice, against
+nearly eight thousand lines of logic that genuinely are shared. That ratio is
+the whole argument for this shape.
 
 Everything else goes in `packages/`. The rule: **if it does not render, it does
 not belong in an app.**
@@ -129,6 +130,55 @@ tab bar for exactly this, so the workaround became the platform's own answer.
 Five tabs, because iOS hides the sixth onward behind "More"; playlists moved out
 of the group and are reached from Saved.
 
+**Home is one list, drawn twice.** `HOME_SECTIONS` in `@kp/core` says which
+sections Home has and in what order, `HOME_COPY` what they are called, and the
+rules for when one is worth showing sit beside them (`home.ts`). Each app maps a
+section to its own component, so a new shelf that only one app knows about fails
+that app's typecheck rather than letting the two drift. Popular is not on it:
+the most played shabad had 21 plays when this was decided (December 2026), so
+the shelf ranked very little. It is still a sort under "See all". Only the web
+had been counting until then. Both apps count now, by one rule: thirty seconds of
+a shabad heard (`listen.ts` in `@kp/core`).
+
+**"New" is when it went live.** `renditions.published_at` is stamped by a trigger
+the first time a row is published and never again. `created_at` is when it was
+drafted, and on 23 December 2026 1,543 drafts from October and November were
+published in an afternoon: "Recently added" listed them below everything drafted
+since. The shelf holds one shabad per ragi (`new_shabads`), because recordings
+are tagged a ragi's set at a time, and its heading takes the first of your last
+visit, today and this week that has anything to say. The last visit is kept on
+the device, like recent plays before an account.
+
+**Recently played keeps still while somebody is looking at it.** Every play puts
+a shabad first in the list, so the tiles moved under the finger, and moved again
+with each one the queue went on to. One already on screen now stays where it is,
+and one that is not goes in front (`steadyOrder` in `@kp/core`). It is latest
+first again whenever they come back to it, from another page or another app. The
+full player opens over the page and closes back to it, so that is not leaving.
+
+**Quick listen plays excerpts, and an excerpt is not a play.** One line each from
+ten ragis, then it stops and lists them. An excerpt is the same `Playable` with
+nearer edges, and `full` for where the shabad really starts and ends, so
+stopping, seeking and progress need no second path. Hearing a line must not count
+as a play, land in Recently played, leave a resume position or repeat, and each
+of those asks for `full` where it is decided. It has an end on purpose. A feed of
+lines that never stopped would get people through Gurbani, not to it.
+
+**Both scripts, and no language menu.** A row shows the Gurmukhi line and the
+English title, which left the menu at the top of every page nothing to choose
+but the letters to search with. That is the ਅ button in the search box now,
+stored under the menu's old key, so whoever picked ਪੰਜਾਬੀ still searches in
+Gurmukhi. Where only one line fits, the small player and the lock screen, it is
+the English title, beside a tile lettered in Gurmukhi (the web's lock screen has
+the ragi's photo).
+
+**No browsing by raag yet; time of day instead.** BaniDB has the raag a shabad is
+written in, and ragis often sing it in another, so a shelf by it would be wrong
+about what you hear. `renditions.raag` is the raag it was sung in, marked by ear
+in the workbench, and almost no row has one. When enough do, it belongs after
+"Sung at this hour" in `HOME_SECTIONS`. The hour is already a fact about the
+recording: the archive names each one's slot (`shabads.sung_sec`).
+
 **Reanimated needs a Babel config.** NativeWind v5 needs no preset — styling runs
 through Metro — so this app had no `babel.config.js` at all, and Reanimated was
 installed and quietly unusable. Worklets are ordinary functions until a plugin
@@ -196,6 +246,25 @@ right" and "not a shabad" never earn: agreeing with the machine is not the
 judgment the ladder promotes for. Whether the proposer played near each moved
 edge is asked, not enforced, and shown to the reviewer: the page can be lied
 to, and the reviewer's listening is the check.
+
+**English search compares sounds, and only the database knows how.** BaniDB
+writes `man bairaagee`, our titles say `Man Bairagi`, and people type `kirtan`
+for its `keeratan`, so comparing text found a line only in BaniDB's own spelling.
+`roman_sound` reduces a spelling to how it sounds, and `search_shabads` lists what
+sounds like the term, nearest first, after everything the first letters or the
+text as typed find. A line's sound is a generated column: it cannot drift from the
+line and nothing has to refill it, and what `prettyShabadName` changes in a
+spelling is lost in its sound, so the titles need no rule of their own. Changing
+the rule takes a migration that also recomputes the column (`alter column sound set
+expression`): replacing the function alone leaves every stored sound as it was. The
+search also returns which words it heard, because an app could only mark them by
+holding a second copy of the rule.
+
+An app asks for it with `script: 'sound'`. One that asks for `'en'`, as an installed
+app does until it is updated, gets the page it always got: it lists a recording
+titled by the matched line above the rest, which would put what was only heard over
+the line that was typed. A database without the migration reads `'sound'` as English,
+so the web app and the migration can go out in either order.
 
 ## Testing
 

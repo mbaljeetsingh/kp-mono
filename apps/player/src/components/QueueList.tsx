@@ -16,7 +16,6 @@ import { useState, type MouseEvent } from 'react';
 import { PlayableArt } from '~/components/ArtTile';
 import { ShabadTitle } from '~/components/ShabadTitle';
 import { playerActions, usePlayer } from '~/lib/player';
-import { useShownTitle } from '~/lib/title-script';
 import { supabase } from '~/lib/supabase';
 import { cn } from '~/lib/utils';
 
@@ -139,7 +138,11 @@ function Queue({ className }: { className?: string }) {
       ) : null}
 
       {!suggestions.isLoading && !(suggestions.data ?? []).length ? (
-        <p className="px-1 py-4 text-sm text-muted-foreground">Nothing published yet to suggest.</p>
+        <p className="px-1 py-4 text-sm text-muted-foreground">
+          {suggestions.isError
+            ? 'Could not load suggestions.'
+            : 'Nothing published yet to suggest.'}
+        </p>
       ) : null}
     </div>
   );
@@ -154,7 +157,6 @@ function Row({
   onPlay: () => void;
   onRemove?: () => void;
 }) {
-  const title = useShownTitle(item);
   /**
    * The whole row plays, the same as a shelf row: the thumbnail and the gap
    * beside the title were dead space, and that is where a click lands.
@@ -170,38 +172,48 @@ function Row({
   return (
     <div
       onClick={onRowClick}
-      className="group flex cursor-pointer items-center gap-2 rounded-lg px-1 py-1.5 hover:bg-accent/50"
+      className="group relative flex cursor-pointer items-center gap-2 rounded-lg px-1 py-1.5 hover:bg-accent/50"
     >
-      <PlayableArt item={item} className="size-8 text-sm" />
-      <button type="button" onClick={onPlay} className="min-w-0 flex-1 text-left">
-        <p className="truncate text-sm">
-          <ShabadTitle item={item} />
-        </p>
+      <PlayableArt item={item} className="size-10 text-lg" />
+      <button
+        type="button"
+        onClick={onPlay}
+        className={cn(
+          'min-w-0 flex-1 text-left',
+          onRemove
+            ? 'group-hover:fade-under-16 group-has-focus-visible:fade-under-16'
+            : 'group-hover:fade-under-8 group-has-focus-visible:fade-under-8'
+        )}
+      >
+        <ShabadTitle item={item} />
         <p className="truncate text-xs text-muted-foreground">{item.subtitle ?? item.artist}</p>
       </button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`Play ${title}`}
-        onClick={onPlay}
-        className="opacity-0 group-hover:opacity-100"
-      >
-        <Play />
-      </Button>
-      {onRemove ? (
-        // Shown outright where there is no hover: the row itself plays, so a
-        // phone loses nothing by leaving the play button to the pointer — but
-        // removing something from the queue has no other way in.
+      {/* Over the end of the text, and only while the row is pointed at or
+          reached by keyboard. Where there is no hover the X keeps a place of its
+          own: the row itself plays, so a phone loses nothing by leaving the play
+          button to the pointer — but removing something from the queue has no
+          other way in. */}
+      <div className="absolute inset-y-0 right-1 flex items-center opacity-0 transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100 touch:static touch:opacity-100">
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={`Remove ${title} from the queue`}
-          onClick={onRemove}
-          className="opacity-0 group-hover:opacity-100 touch:opacity-100"
+          aria-label={`Play ${item.title}`}
+          onClick={onPlay}
+          className="touch:hidden"
         >
-          <X />
+          <Play />
         </Button>
-      ) : null}
+        {onRemove ? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Remove ${item.title} from the queue`}
+            onClick={onRemove}
+          >
+            <X />
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }

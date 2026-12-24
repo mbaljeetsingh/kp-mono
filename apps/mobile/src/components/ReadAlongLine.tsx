@@ -21,9 +21,9 @@ import { Text, View, type LayoutChangeEvent } from 'react-native';
 import { useColors } from '~/lib/theme';
 
 const LINE_SIZE: Record<ReadAlongTextSize, string> = {
-  small: 'text-[18px] leading-7',
-  medium: 'text-[21px] leading-8',
-  large: 'text-[26px] leading-10',
+  small: 'text-[19px] leading-[30px]',
+  medium: 'text-[22px] leading-[34px]',
+  large: 'text-[28px] leading-[43px]',
 };
 
 /**

@@ -13,30 +13,45 @@ import { PLACEHOLDER_PLAYABLE, SKELETON_DELAY_MS, SKELETON_ROWS } from '@kp/core
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { ShabadRow } from '~/components/ShabadRow';
+import { ShabadRow, type RowView } from '~/components/ShabadRow';
 
 function ignorePress() {}
 
-export function ShabadRowSkeletons() {
-  const [show, setShow] = useState(false);
+/** Whether a load has gone on long enough to draw something for it. */
+export function useSlowLoad(): boolean {
+  const [slow, setSlow] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setShow(true), SKELETON_DELAY_MS);
+    const timer = setTimeout(() => setSlow(true), SKELETON_DELAY_MS);
     return () => clearTimeout(timer);
   }, []);
+
+  return slow;
+}
+
+export function ShabadRowSkeletons({
+  view,
+  rows = SKELETON_ROWS,
+}: {
+  view?: RowView;
+  rows?: number;
+}) {
+  const show = useSlowLoad();
 
   return (
     <View
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      className={show ? 'animate-pulse' : 'opacity-0'}
+      // Said beforehand, or the rows are made again as the pulse starts.
+      className={`will-change-animation ${show ? 'animate-pulse' : 'opacity-0'}`}
     >
-      {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+      {Array.from({ length: rows }, (_, i) => (
         <ShabadRow
           key={i}
           item={PLACEHOLDER_PLAYABLE}
           isCurrent={false}
+          view={view}
           onPress={ignorePress}
           onMore={ignorePress}
           loading

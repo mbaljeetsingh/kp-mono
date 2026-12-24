@@ -86,9 +86,11 @@ describe('recently played', () => {
     expect(await storage.getItem('kp:recent')).toBe(JSON.stringify(['a', 'old']));
   });
 
-  it('does not count a shared link that was only cued', () => {
+  it('counts a shared link once it is played, not when it is cued', () => {
     store.getState().cue(segment('a', 0, 10), 0);
     expect(store.getState().recentIds).toEqual([]);
+    store.getState().toggle();
+    expect(store.getState().recentIds).toEqual(['a']);
   });
 });
 
@@ -151,6 +153,64 @@ describe('segment end', () => {
 
     expect(fake.calls).toEqual(['pause']);
     expect(store.getState().playing).toBe(false);
+  });
+
+  it('starts over when played again after its end', () => {
+    store.getState().play(segment('a', 60, 105));
+    store.getState().onStatus({ position: 105, duration: 372, playing: true });
+    fake.calls.length = 0;
+
+    store.getState().toggle();
+
+    // Resumed where it stopped, the next status would only stop it again.
+    expect(fake.calls).toEqual(['load https://x/a.mp3@60', 'play']);
+    expect(store.getState().position).toBe(60);
+  });
+});
+
+describe('ask', () => {
+  const list = [segment('a', 0, 10), segment('b', 0, 10), segment('c', 0, 10)];
+
+  it('still wants an answer while nothing else is asked for', () => {
+    store.getState().playList(list, 0);
+    const wanted = store.getState().ask();
+    // Pausing what is on, or queueing behind it, is not asking for something else.
+    store.getState().onStatus({ position: 1, duration: 100, playing: true });
+    store.getState().toggle();
+    store.getState().addToQueue(segment('d', 0, 10));
+    expect(wanted()).toBe(true);
+  });
+
+  it('still wants it when the queue moves on by itself', () => {
+    store.getState().playList(list, 0);
+    const wanted = store.getState().ask();
+    store.getState().onStatus({ position: 10, duration: 100, playing: true });
+    expect(store.getState().current?.id).toBe('b');
+    expect(wanted()).toBe(true);
+  });
+
+  it('gives way to a later press, and to the last one only', () => {
+    const first = store.getState().ask();
+    const second = store.getState().ask();
+    expect(first()).toBe(false);
+    expect(second()).toBe(true);
+  });
+
+  it.each<[string, () => void]>([
+    ['a row, the same one included', () => store.getState().playList(list, 0)],
+    ['the queue', () => store.getState().playAt(1)],
+    ['Next', () => store.getState().next()],
+    ['Play', () => store.getState().toggle()],
+    ['another recording', () => store.getState().swapCurrent(segment('a2', 0, 10))],
+    ['a shared link', () => store.getState().cue(segment('z', 0, 10), 5)],
+  ])('gives way to what the listener puts on: %s', (_name, press) => {
+    store.getState().playList(list, 0);
+    store.getState().onStatus({ position: 1, duration: 100, playing: false });
+    // Only what it is asked over is under test, not the press that got here.
+    store.setState({ starting: null });
+    const wanted = store.getState().ask();
+    press();
+    expect(wanted()).toBe(false);
   });
 });
 
@@ -371,38 +431,26 @@ describe('queue edits', () => {
   });
 });
 
-describe('titles in the chosen script', () => {
-  it('loads an item under the title the app picks, and re-announces it on retitle', () => {
-    let script = 'en';
-    const announced: string[] = [];
-    const titles = createPlayerStore({
-      storage: memoryStorage(),
-      titleOf: (item) => (script === 'pa' ? `ਪੰ ${item.title}` : item.title),
-    });
-    const loaded: string[] = [];
-    titles.getState().attach({
-      load: (_url, _at, now) => loaded.push(now?.title ?? ''),
-      play: () => {},
-      pause: () => {},
-      seek: () => {},
-      announce: (now) => announced.push(now.title),
-    });
+describe('reannounce', () => {
+  it('tells the lock screen about artwork drawn since, and reloads nothing', () => {
+    let art: string | undefined;
+    const announced: (string | undefined)[] = [];
+    const s = createPlayerStore({ storage: memoryStorage(), artworkUrl: () => art });
+    s.getState().attach({ ...fake.driver, announce: (now) => announced.push(now.artworkUrl) });
+    s.getState().play(whole('a'));
+    fake.calls.length = 0;
 
-    titles.getState().play(whole('a'));
-    expect(loaded).toEqual(['a']);
-
-    // Switched mid-shabad: the lock screen hears the new title, nothing reloads.
-    script = 'pa';
-    titles.getState().retitle();
-    expect(announced).toEqual(['ਪੰ a']);
-    expect(loaded).toEqual(['a']);
+    art = 'file://tile.png';
+    s.getState().reannounce();
+    expect(announced).toEqual(['file://tile.png']);
+    expect(fake.calls).toEqual([]);
   });
 
   it('does nothing with nothing playing, or a driver that cannot announce', () => {
-    store.getState().retitle();
+    store.getState().reannounce();
     store.getState().play(whole('a'));
     fake.calls.length = 0;
-    store.getState().retitle();
+    store.getState().reannounce();
     expect(fake.calls).toEqual([]);
   });
 });
@@ -585,5 +633,188 @@ describe('shuffle', () => {
     second.getState().toggleShuffle();
     expect(ids(second.getState().items)).toEqual(['a', 'b', 'c', 'd', 'e']);
     expect(second.getState().current?.id).toBe('c');
+  });
+});
+
+describe('quick listen', () => {
+  /** 100 to 400 s of its file, opening on a line sung from 110 to 140. */
+  const shabad = (id: string): Playable => ({
+    ...segment(id, 100, 400),
+    lineTimings: [
+      { verse_id: 1, start: 110, end: 140 },
+      { verse_id: 2, start: 140, end: 170 },
+    ],
+  });
+  const lineEnds = (s = store) =>
+    s.getState().onStatus({ position: 140, duration: 4200, playing: true });
+
+  it('plays the first line of each, then stops with the last one whole again', () => {
+    store.getState().quickListen([shabad('a'), shabad('b')]);
+    expect(fake.calls).toEqual(['load https://x/a.mp3@108.5', 'play']);
+    expect(store.getState().quick).toEqual({ heard: [shabad('a')], done: false });
+
+    lineEnds();
+    expect(fake.calls.at(-2)).toBe('load https://x/b.mp3@108.5');
+    expect(store.getState().quick).toEqual({ heard: [shabad('a'), shabad('b')], done: false });
+    fake.calls.length = 0;
+
+    lineEnds();
+    const s = store.getState();
+    expect(s.playing).toBe(false);
+    expect(s.quick).toEqual({ heard: [shabad('a'), shabad('b')], done: true });
+    expect(s.current).toEqual(shabad('b'));
+    expect(s.items).toEqual([shabad('b')]);
+    // From the beginning, not from where its line ended.
+    expect(fake.calls).toEqual(['pause', 'load https://x/b.mp3@100']);
+    expect(s.position).toBe(100);
+  });
+
+  it('plays the last one in full after it, and that counts', () => {
+    store.getState().quickListen([shabad('a'), shabad('b')]);
+    lineEnds();
+    lineEnds();
+    expect(store.getState().recentIds).toEqual([]);
+    fake.calls.length = 0;
+
+    store.getState().toggle();
+
+    expect(fake.calls).toEqual(['play']);
+    expect(store.getState().recentIds).toEqual(['b']);
+    expect(store.getState().quick?.done).toBe(true);
+  });
+
+  it('ends on Next at the last line too, and on neither repeat', () => {
+    store.getState().cycleRepeat(); // all
+    store.getState().quickListen([shabad('a'), shabad('b')]);
+    store.getState().next();
+    store.getState().next();
+    expect(store.getState().quick).toEqual({ heard: [shabad('a'), shabad('b')], done: true });
+
+    store.getState().cycleRepeat(); // one
+    store.getState().quickListen([shabad('a')]);
+    lineEnds();
+    expect(store.getState().quick?.done).toBe(true);
+    expect(store.getState().repeat).toBe('one');
+  });
+
+  it('leaves the repeat setting alone while a line plays', () => {
+    store.getState().quickListen([shabad('a')]);
+    store.getState().cycleRepeat();
+    expect(store.getState().repeat).toBe('off');
+  });
+
+  it('lists what was heard, once each, whatever was jumped over or taken out', () => {
+    const ids = () => store.getState().quick?.heard.map((item) => item.id);
+    const lines = ['a', 'b', 'c', 'd', 'e'].map(shabad);
+    store.getState().quickListen(lines);
+    store.getState().playAt(3);
+    store.getState().playInFull();
+    expect(ids()).toEqual(['a', 'd']);
+
+    store.getState().quickListen(lines);
+    store.getState().removeAt(1);
+    store.getState().removeAt(1);
+    lineEnds();
+    store.getState().previous();
+    store.getState().next();
+    lineEnds();
+    lineEnds();
+    expect(store.getState().quick?.done).toBe(true);
+    expect(ids()).toEqual(['a', 'd', 'e']);
+  });
+
+  it('leaves out a shabad with no line worth playing, and does nothing with none', () => {
+    store.getState().quickListen([segment('untimed', 0, 100), shabad('a')]);
+    expect(store.getState().items.map((i) => i.id)).toEqual(['a']);
+
+    const playing = store.getState();
+    fake.calls.length = 0;
+    store.getState().quickListen([segment('untimed', 0, 100)]);
+    expect(store.getState()).toBe(playing);
+    expect(fake.calls).toEqual([]);
+  });
+
+  it('is not listening: recently played and the saved queue are as they were', async () => {
+    const storage = memoryStorage();
+    const s = createPlayerStore({ storage });
+    s.getState().attach(fake.driver);
+    await s.getState().hydrate();
+    s.getState().playList([segment('x', 0, 10), segment('y', 0, 10)], 1);
+    const saved = await storage.getItem('kp:queue');
+
+    s.getState().quickListen([shabad('a'), shabad('b')]);
+    s.getState().next();
+    expect(s.getState().recentIds).toEqual(['y']);
+    expect(await storage.getItem('kp:queue')).toBe(saved);
+  });
+
+  it('plays one in full from the same moment, and that counts', async () => {
+    const storage = memoryStorage();
+    const announced: unknown[] = [];
+    const s = createPlayerStore({ storage });
+    s.getState().attach({ ...fake.driver, announce: (now) => announced.push(now) });
+    await s.getState().hydrate();
+    s.getState().quickListen([shabad('a'), shabad('b'), shabad('c')]);
+    s.getState().next();
+    s.getState().onStatus({ position: 120, duration: 4200, playing: true });
+    fake.calls.length = 0;
+
+    s.getState().playInFull();
+    const now = s.getState();
+    // Nothing loads and nothing seeks: the file is the same one.
+    expect(fake.calls).toEqual([]);
+    expect(now).toMatchObject({ current: shabad('b'), position: 120, playing: true, index: 0 });
+    expect(now.items).toEqual([shabad('b')]);
+    expect(now.quick).toEqual({ heard: [shabad('a'), shabad('b')], done: true });
+    expect(now.recentIds).toEqual(['b']);
+    expect(await storage.getItem('kp:recent')).toBe(JSON.stringify(['b']));
+    expect(await storage.getItem('kp:queue')).toContain('"startSec":100');
+    // The lock screen was drawing the line's length.
+    expect(announced).toEqual([
+      expect.objectContaining({ segment: { start: 100, end: 400 }, whole: undefined }),
+    ]);
+
+    // Past the line's end it is the shabad playing on.
+    lineEnds(s);
+    expect(s.getState().playing).toBe(true);
+    expect(fake.calls).toEqual([]);
+  });
+
+  it('starts one played in full from a pause', () => {
+    store.getState().quickListen([shabad('a')]);
+    store.getState().onStatus({ position: 120, duration: 4200, playing: true });
+    store.getState().toggle();
+    fake.calls.length = 0;
+    store.getState().playInFull();
+    expect(fake.calls).toEqual(['play']);
+    expect(store.getState().starting).toBe('a');
+  });
+
+  it('stops a line when the page closes, and leaves a whole shabad playing', () => {
+    store.getState().quickListen([shabad('a'), shabad('b')]);
+    fake.calls.length = 0;
+    store.getState().leaveQuickListen();
+    expect(fake.calls).toEqual(['pause', 'load https://x/a.mp3@100']);
+    expect(store.getState()).toMatchObject({ quick: null, playing: false, current: shabad('a') });
+
+    store.getState().quickListen([shabad('a'), shabad('b')]);
+    store.getState().playInFull();
+    fake.calls.length = 0;
+    store.getState().leaveQuickListen();
+    expect(fake.calls).toEqual([]);
+    expect(store.getState()).toMatchObject({ quick: null, current: shabad('a') });
+  });
+
+  it('keeps its list while the rows are played, and gives way to anything else before that', () => {
+    store.getState().quickListen([shabad('a'), shabad('b')]);
+    store.getState().next();
+    store.getState().next();
+    store.getState().playList([...store.getState().quick!.heard], 0);
+    expect(store.getState().quick?.done).toBe(true);
+
+    store.getState().quickListen([shabad('a'), shabad('b')]);
+    store.getState().swapCurrent(shabad('z'));
+    expect(store.getState().quick).toBeNull();
+    expect(store.getState().items).toEqual([shabad('z')]);
   });
 });

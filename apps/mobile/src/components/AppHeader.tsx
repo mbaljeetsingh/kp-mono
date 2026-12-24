@@ -1,13 +1,11 @@
 /**
- * The header of the four tabs: the same controls in the same place, so language
- * is there on Search, where it decides what is typed, and sign-in is no longer
- * found only by opening Library. Pages behind a tab keep their way back instead.
+ * The header of the four tabs, the same on each, so sign-in is not found only by
+ * opening Library. Pages behind a tab keep their way back instead.
  */
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { AccountButton } from '~/components/AccountSheet';
-import { LanguageSelector } from '~/components/LanguageSelector';
 import { LogoBadge } from '~/components/LogoBadge';
 
 export function AppHeader() {
@@ -26,7 +24,6 @@ export function AppHeader() {
         <LogoBadge size={32} />
       </Pressable>
       <View className="flex-1" />
-      <LanguageSelector />
       <AccountButton />
     </View>
   );

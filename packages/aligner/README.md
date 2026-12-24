@@ -203,7 +203,8 @@ SB_URL=<project>/rest/v1 SB_KEY=<service key> python fill_names.py --apply   # a
 `shabad_lines` holds the lines of linked shabads, which is what the player's search
 reads. `align.yml` fills in new shabads ahead of each run; nothing refreshes the rest
 on its own, so run it with `--refresh` to bring BaniDB's corrections into search. A
-database restored from the sample seed has none until this runs.
+database restored from the sample seed has none until this runs. The database works
+out how each line sounds (`sound`) by itself, for finding it in another spelling.
 
 ```bash
 SB_URL=<project>/rest/v1 SB_KEY=<service key> python fill_lines.py             # shabads with no lines yet

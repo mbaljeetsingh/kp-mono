@@ -18,7 +18,7 @@ import { useDebounceValue } from 'usehooks-ts';
 import { MarkedLine } from '~/components/MarkedLine';
 import { ShabadInput } from '~/components/ShabadInput';
 import { BANIDB_BASE } from '~/lib/links';
-import { useTitleScript } from '~/lib/title-script';
+import { useSearchScript } from '~/lib/search-script';
 
 export function ShabadSearch({
   term,
@@ -31,7 +31,7 @@ export function ShabadSearch({
   onPressField: () => void;
   onSelect: (shabadId: number) => void;
 }) {
-  const [script] = useTitleScript();
+  const [script, setScript] = useSearchScript();
   const [debounced] = useDebounceValue(term, 300);
 
   const query = useMatchingLines(BANIDB_BASE, debounced, script);
@@ -44,6 +44,7 @@ export function ShabadSearch({
         onChangeText={onChangeTerm}
         onPress={onPressField}
         script={script}
+        onScriptChange={setScript}
         placeholder={script === 'pa' ? 'ਪਹਿਲੇ ਅੱਖਰ ਲਿਖੋ…' : 'First letters…'}
       />
 

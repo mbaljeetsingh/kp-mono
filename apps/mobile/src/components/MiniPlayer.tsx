@@ -7,8 +7,6 @@ import { ActivityIndicator, Keyboard, Pressable, Text, View } from 'react-native
 
 import { PlayableArt } from '~/components/ArtTile';
 import { PressableScale } from '~/components/PressableScale';
-import { ShabadTitle } from '~/components/ShabadTitle';
-import { HAS_TAB_ACCESSORY } from '~/lib/mini-player-space';
 import { useIsOnline } from '~/lib/network';
 import { playerActions, playerStore, usePlayer } from '~/lib/player';
 import { useSession } from '~/lib/session';
@@ -45,8 +43,8 @@ export function MiniPlayer() {
     // The capsule iOS draws does not grow to fit. Content taller than it ran off
     // its foot, sitting the art low with a corner clipped, so this fills the capsule
     // and centres in it, and the progress line lies over the gap beneath the art.
-    // The floating card (Android, iOS before 26) has no height of its own to fill.
-    <View className={HAS_TAB_ACCESSORY ? 'flex-1 justify-center' : 'h-14 justify-center'}>
+    // MiniPlayerCard, which stands in for the capsule elsewhere, has a height to fill too.
+    <View className="flex-1 justify-center">
       <View className="flex-row items-center gap-3 pl-2 pr-3">
         <Pressable
           onPress={() => router.push('/now-playing')}
@@ -54,11 +52,11 @@ export function MiniPlayer() {
         >
           <PlayableArt item={current} size={36} />
           <View className="min-w-0 flex-1">
-            <ShabadTitle
-              item={current}
-              numberOfLines={1}
-              className="text-sm font-semibold text-foreground"
-            />
+            {/* English alone: there is one line for a title here, and the tile
+                beside it carries the Gurmukhi letters. */}
+            <Text numberOfLines={1} className="text-sm font-semibold text-foreground">
+              {current.title}
+            </Text>
             <Text numberOfLines={1} className="text-xs tabular-nums text-muted-foreground">
               {current.isLive
                 ? 'LIVE'
@@ -142,7 +140,7 @@ function IdleMiniPlayer() {
   const { shuffle, pending, failed } = useShuffle(supabase, playerStore);
 
   return (
-    <View className={HAS_TAB_ACCESSORY ? 'flex-1 justify-center' : 'h-14 justify-center'}>
+    <View className="flex-1 justify-center">
       <View className="flex-row items-center gap-3 pl-2 pr-3">
         <View className="size-9 items-center justify-center rounded-lg bg-muted">
           <Music size={18} color={colors.mutedForeground} />
@@ -156,7 +154,7 @@ function IdleMiniPlayer() {
               ? 'You are offline'
               : failed
                 ? 'Could not shuffle. Try again.'
-                : 'Select something to play'}
+                : 'Choose a shabad to play'}
           </Text>
         </View>
         {/* Offline it could only wait, so it is not offered. */}
@@ -176,6 +174,15 @@ function IdleMiniPlayer() {
           </PressableScale>
         ) : null}
       </View>
+    </View>
+  );
+}
+
+/** The mini player on a surface of its own, where there is no capsule for it to sit in. */
+export function MiniPlayerCard() {
+  return (
+    <View className="h-[58px] overflow-hidden rounded-2xl border border-border bg-card">
+      <MiniPlayer />
     </View>
   );
 }
@@ -204,9 +211,7 @@ export function FloatingMiniPlayer({ bottom }: { bottom: number }) {
 
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 8, right: 8, bottom }}>
-      <View className="overflow-hidden rounded-2xl border border-border bg-card">
-        <MiniPlayer />
-      </View>
+      <MiniPlayerCard />
     </View>
   );
 }

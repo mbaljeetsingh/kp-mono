@@ -2,7 +2,7 @@
  * Everything on the Recently played shelf, which shows only the latest few — as
  * on the web (apps/player/src/routes/recent.tsx).
  */
-import { useRecentShabads } from '@kp/api';
+import { useRecentShabads, useSteadyOrder } from '@kp/api';
 import { useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { FlatList, Pressable, Text, View } from 'react-native';
@@ -11,6 +11,7 @@ import { Screen } from '~/components/Screen';
 import { ShabadRow } from '~/components/ShabadRow';
 import { ShabadRowSkeletons } from '~/components/ShabadRowSkeletons';
 import { useMiniPlayerSpace } from '~/lib/mini-player-space';
+import { usePage } from '~/lib/page';
 import { playerActions, usePlayer } from '~/lib/player';
 import { useSession } from '~/lib/session';
 import { supabase } from '~/lib/supabase';
@@ -22,13 +23,17 @@ export default function RecentScreen() {
   const colors = useColors();
   const router = useRouter();
   const { onMore, sheet } = useShabadActions();
-  const { userId } = useSession();
+  const { userId, recentSettled } = useSession();
+  const inView = usePage() === '/recent';
   const ids = usePlayer((s) => s.recentIds);
   const ready = usePlayer((s) => s.recentReady);
   const currentId = usePlayer((s) => s.current?.id);
 
   const query = useRecentShabads(supabase, userId, ids);
-  const items = query.data ?? [];
+  const items = useSteadyOrder(query.data ?? [], {
+    looking: inView && recentSettled,
+    loaded: !query.isPlaceholderData,
+  });
 
   return (
     <Screen edges={['top']} className="flex-1 bg-background">
@@ -45,7 +50,7 @@ export default function RecentScreen() {
               <ChevronLeft size={16} color={colors.mutedForeground} />
               <Text className="text-sm text-muted-foreground">Home</Text>
             </Pressable>
-            <Text className="font-display text-[28px] leading-8 text-foreground">
+            <Text className="font-display text-[28px] leading-[38px] text-foreground">
               Recently played
             </Text>
             <Text className="text-sm text-muted-foreground">

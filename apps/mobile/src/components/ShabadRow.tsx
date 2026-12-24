@@ -4,17 +4,23 @@
  * `isCurrent` and `playing` come from the parent: fifty rows each subscribing
  * to the player is fifty subscriptions re-evaluated ten times a second.
  */
-import { segmentTotal, type Playable } from '@kp/core';
+import { segmentTotal, sungOn, sungTime, type Playable } from '@kp/core';
 import { Heart, MoreHorizontal } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 
-import { PlayableArt } from '~/components/ArtTile';
+import { ArtTile, PlayableArt } from '~/components/ArtTile';
 import { PressableScale } from '~/components/PressableScale';
 import { ShabadTitle } from '~/components/ShabadTitle';
 import { playerActions } from '~/lib/player';
 import { useSession } from '~/lib/session';
-import { useShownTitle } from '~/lib/title-script';
+import { artistPhotoUrl } from '~/lib/supabase';
 import { useColors } from '~/lib/theme';
+
+/**
+ * What a row is about: the shabad and its length, the shabad and the time of day it
+ * was sung, or, on a page about one shabad, the ragi and when they sang it.
+ */
+export type RowView = 'shabad' | 'hour' | 'recording';
 
 /**
  * Text kept but unseen, so the row is exactly its loaded height. Lines sit flush
@@ -34,12 +40,14 @@ function clock(seconds: number): string {
 export function ShabadRow({
   item,
   isCurrent,
+  view = 'shabad',
   onPress,
   onMore,
   loading = false,
 }: {
   item: Playable;
   isCurrent: boolean;
+  view?: RowView;
   onPress: () => void;
   onMore?: (item: Playable) => void;
   /** Grey bars in this row's own layout; see ShabadRowSkeletons. */
@@ -49,7 +57,14 @@ export function ShabadRow({
   const { favorites } = useSession();
   const length = segmentTotal(item, 0);
   const saved = favorites.has(item.id);
-  const title = useShownTitle(item);
+  const ragi = item.subtitle ?? item.artist;
+  const recording = view === 'recording';
+  // Labels say what sets this row apart from the next.
+  const name = recording && ragi ? ragi : item.title;
+  const text = loading ? LOADING_TEXT : isCurrent ? 'text-primary' : 'text-foreground';
+  const time = view === 'hour' && item.sungSec !== undefined ? sungTime(item.sungSec) : null;
+  // Nothing for a recording the archive has no date for.
+  const under = recording ? sungOn(item) : [ragi, item.raag].filter(Boolean).join(' · ');
 
   return (
     <PressableScale
@@ -65,46 +80,49 @@ export function ShabadRow({
       }
     >
       {loading ? (
-        <View className="size-[52px] rounded-[10px] bg-accent" />
+        <View
+          className={`size-[52px] bg-accent ${recording ? 'rounded-full' : 'rounded-[10px]'}`}
+        />
+      ) : recording ? (
+        <ArtTile name={name} src={artistPhotoUrl(item.artistPhoto)} size={52} rounded={26} />
       ) : (
         <PlayableArt item={item} size={52} rounded={10} />
       )}
 
       <View className="min-w-0 flex-1">
-        <ShabadTitle
-          item={item}
-          numberOfLines={1}
-          className={
-            loading
-              ? `font-medium ${LOADING_TEXT}`
-              : isCurrent
-                ? 'font-medium text-primary'
-                : 'font-medium text-foreground'
-          }
-        />
-        <Text
-          numberOfLines={1}
-          className={`text-[13px] leading-[18px] ${loading ? LOADING_TEXT : 'text-muted-foreground'}`}
-        >
-          {item.subtitle ?? item.artist}
-          {item.raag ? ` · ${item.raag}` : ''}
-        </Text>
+        {recording ? (
+          <Text numberOfLines={1} className={`text-[15px] leading-[20px] ${text}`}>
+            {name}
+          </Text>
+        ) : (
+          <ShabadTitle item={item} className={text} />
+        )}
+        {/* Left out rather than empty: an empty Text keeps its height, and the name
+            above it sat high in the row. */}
+        {under ? (
+          <Text
+            numberOfLines={1}
+            className={`text-[12.5px] leading-[17px] ${loading ? LOADING_TEXT : 'text-muted-foreground'}`}
+          >
+            {under}
+          </Text>
+        ) : null}
       </View>
 
       {/* Zero means untagged — a whole file whose length nobody knows until it
           loads, so showing 0:00 would be a lie. */}
-      {length > 0 ? (
+      {time || length > 0 ? (
         <Text
           className={`text-xs tabular-nums ${loading ? LOADING_BAR : 'text-subtle-foreground'}`}
         >
-          {clock(length)}
+          {time ?? clock(length)}
         </Text>
       ) : null}
 
       {/* Saving without the ⋯ sheet, as the web's rows do. */}
       <Pressable
         onPress={() => favorites.toggle(item.id)}
-        accessibilityLabel={saved ? `Remove ${title} from saved` : `Save ${title}`}
+        accessibilityLabel={saved ? `Remove ${name} from saved` : `Save ${name}`}
         hitSlop={6}
         className="size-8 items-center justify-center"
       >
@@ -122,7 +140,7 @@ export function ShabadRow({
       {onMore ? (
         <Pressable
           onPress={() => onMore(item)}
-          accessibilityLabel={`More for ${title}`}
+          accessibilityLabel={`More for ${name}`}
           hitSlop={8}
           className="size-8 items-center justify-center"
         >

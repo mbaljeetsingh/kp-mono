@@ -12,7 +12,9 @@ import { File, Paths } from 'expo-file-system';
 const written = new Map<string, string>();
 
 export function tileKey(tile: PlayableTile): string {
-  return `${tile.seed}|${tile.initials}|${tile.gurmukhi ? 'g' : 'l'}`;
+  // The face by name: the files outlive an update, so a tile lettered in the face
+  // before this one would be found and shown for good.
+  return `${tile.seed}|${tile.initials}|${tile.gurmukhi ? 'MuktaMahee-SemiBold' : 'l'}`;
 }
 
 /** A stable file name for a key: Gurmukhi initials would do in a path, but hashed is tidier. */
@@ -28,7 +30,7 @@ export function rememberTile(key: string, uri: string) {
 
 /**
  * The artwork URL for a tile, if it has been drawn. A tile drawn after its item
- * loaded reaches the lock screen through the store's `retitle()`.
+ * loaded reaches the lock screen through the store's `reannounce()`.
  */
 export function tileArtworkUrl(tile: PlayableTile): string | undefined {
   const key = tileKey(tile);
