@@ -76,8 +76,10 @@ export function AccountMenu({
           {email}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {/* `onClick`, not Radix's `onSelect` — see the note in ThemeToggle.
-            This one is why Sign out did nothing at all. */}
+        {/* `onClick`, not Radix's `onSelect`. Base UI's Menu.Item has no
+            `onSelect`, and because the underlying element is a <div> the name
+            is a valid DOM prop — so it type-checked, attached as a listener for
+            the text-selection event, and Sign out did nothing at all. */}
         <DropdownMenuItem onClick={onSignOut}>
           <LogOut />
           Sign out

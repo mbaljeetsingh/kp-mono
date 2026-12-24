@@ -66,5 +66,5 @@ export function useTheme() {
     document.documentElement.classList.toggle('dark', resolved);
   }, [resolved]);
 
-  return { choice, resolved, set: setChoice };
+  return { choice, set: setChoice };
 }

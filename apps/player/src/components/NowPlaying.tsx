@@ -24,6 +24,8 @@ import { SeekBar } from '~/components/SeekBar';
 import { ShabadMenu } from '~/components/ShabadMenu';
 import { ShabadTitle } from '~/components/ShabadTitle';
 import { usePlayer } from '~/lib/player';
+import { useSmallSidebar } from '~/lib/sidebar';
+import { cn } from '~/lib/utils';
 
 /**
  * `transport` is false for the desktop panel.
@@ -186,6 +188,7 @@ export function NowPlayingPanel() {
   const current = usePlayer((s) => s.current);
   // Quick listen's own page shows the line that is playing, and wants the width.
   const lines = usePlayer((s) => s.quick !== null && !s.quick.done);
+  const [small] = useSmallSidebar();
   /*
    * Nothing playing, no panel. The body already renders nothing then, but the
    * column around it stayed: a bordered, empty 20rem strip taking a quarter
@@ -193,7 +196,16 @@ export function NowPlayingPanel() {
    */
   if (!current || lines) return null;
   return (
-    <aside className="hidden w-80 shrink-0 flex-col border-l border-border py-4 lg:flex">
+    // Wider where the list has its full width anyway, or has the sidebar's to spare: long
+    // lines broke into three and four short ones.
+    <aside
+      className={cn(
+        'hidden w-80 shrink-0 flex-col border-l border-border py-4 lg:flex',
+        // In rem, as Tailwind's own `xl` is: it cannot put the two in order otherwise, and
+        // the narrower rule won on every wide screen.
+        small ? 'xl:w-96 min-[90rem]:w-105' : 'min-[90rem]:w-96 min-[100rem]:w-105'
+      )}
+    >
       {/* No header and no transport: the bar directly below already carries
           the artwork, the title, the artist and every control, and repeating
           them an inch apart is just noise. The panel is the tabs. */}
