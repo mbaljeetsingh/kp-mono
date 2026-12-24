@@ -149,6 +149,13 @@ are tagged a ragi's set at a time, and its heading takes the first of your last
 visit, today and this week that has anything to say. The last visit is kept on
 the device, like recent plays before an account.
 
+**Recently played keeps still while somebody is looking at it.** Every play puts
+a shabad first in the list, so the tiles moved under the finger, and moved again
+with each one the queue went on to. One already on screen now stays where it is,
+and one that is not goes in front (`steadyOrder` in `@kp/core`). It is latest
+first again whenever they come back to it, from another page or another app. The
+full player opens over the page and closes back to it, so that is not leaving.
+
 **Quick listen plays excerpts, and an excerpt is not a play.** One line each from
 ten ragis, then it stops and lists them. An excerpt is the same `Playable` with
 nearer edges, and `full` for where the shabad really starts and ends, so

@@ -11,8 +11,9 @@
  * up. With it the account may know better, from another phone, so its list goes
  * first. Stored ids have no times to compare, and this is the one fact needed.
  */
-import { chunk, mergeRecent, playedSince, RECENT_LIMIT } from '@kp/core';
-import { useEffect, useRef, useState } from 'react';
+import { chunk, mergeRecent, playedSince, RECENT_LIMIT, steadyOrder } from '@kp/core';
+import { focusManager } from '@tanstack/react-query';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { toError, type KpClient } from './client';
 import type { FavoritesStorage } from './favorites';
@@ -159,4 +160,35 @@ export function useRecentSync(
   }, [client, userId, store, storage]);
 
   return !userId || settledFor === userId;
+}
+
+const onFrontChange = (listener: () => void) => focusManager.subscribe(listener);
+const isInFront = () => focusManager.isFocused();
+
+/**
+ * The recent rows to draw: held still while somebody is looking at them, by
+ * @kp/core's steadyOrder, and in their true order again once they look away, so it
+ * is the latest first that they come back to.
+ *
+ * `looking` is for the screen to say: it is the one in view, and an account's list
+ * has reached the device, since that can put the rows in another order. Whether the
+ * app itself is in front is asked here, as useVisiting does: a phone keeps Home open
+ * for days. `loaded` is false while the last rows stand in for the ones on their
+ * way, and an order is never taken from those.
+ */
+export function useSteadyOrder<T extends { id: string }>(
+  rows: T[],
+  { looking, loaded }: { looking: boolean; loaded: boolean }
+): T[] {
+  const inFront = useSyncExternalStore(onFrontChange, isInFront, isInFront);
+  // The ids on screen, or null while nobody is looking.
+  const [shown, setShown] = useState<readonly string[] | null>(null);
+
+  const holding = looking && inFront && (shown !== null || loaded);
+  const drawn = holding && shown ? steadyOrder(rows, shown) : rows;
+  const ids = holding ? drawn.map(({ id }) => id) : null;
+  // While rendering, not in an effect, which would paint the jump for a frame first.
+  if (ids?.join() !== shown?.join()) setShown(ids);
+
+  return drawn;
 }

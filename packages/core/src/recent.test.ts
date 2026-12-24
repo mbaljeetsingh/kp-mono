@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import { check, type Rng, shrinkArray } from '@kp/core/prop';
 
-import { mergeRecent, parseRecentIds, playedSince, RECENT_LIMIT, withRecent } from './recent';
+import {
+  mergeRecent,
+  parseRecentIds,
+  playedSince,
+  RECENT_LIMIT,
+  steadyOrder,
+  withRecent,
+} from './recent';
 import type { Playable } from './types';
 
 const item = (id: string, extra: Partial<Playable> = { startSec: 10, endSec: 20 }): Playable => ({
@@ -62,6 +69,69 @@ describe('playedSince', () => {
 
   it('is everything when there was no list before', () => {
     expect(playedSince([], ['a'])).toEqual(['a']);
+  });
+});
+
+describe('steadyOrder', () => {
+  const drawn = (now: string[], shown: string[]) =>
+    steadyOrder(
+      now.map((id) => item(id)),
+      shown
+    ).map(({ id }) => id);
+
+  it('leaves a replayed shabad where it was', () => {
+    expect(drawn(['c', 'a', 'b'], ['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
+  });
+
+  it('puts one that was not on screen first', () => {
+    expect(drawn(['x', 'a', 'b'], ['a', 'b', 'c'])).toEqual(['x', 'a', 'b']);
+    expect(drawn(['b', 'x', 'a'], ['a', 'b', 'c'])).toEqual(['x', 'a', 'b']);
+  });
+
+  it('puts one that only moved up last', () => {
+    expect(drawn(['a', 'c', 'd'], ['a', 'b', 'c'])).toEqual(['a', 'c', 'd']);
+    expect(drawn(['c', 'a', 'd'], ['a', 'b', 'c'])).toEqual(['a', 'c', 'd']);
+  });
+
+  it('is the list itself when nothing was on screen', () => {
+    expect(drawn(['b', 'a'], [])).toEqual(['b', 'a']);
+  });
+
+  /*
+   * A listener playing from anywhere, with a shabad unpublished now and then, over
+   * a window shorter than what they have played, as Home's is.
+   */
+  it('never moves what stays on screen, whatever is played or unpublished', () => {
+    const ALPHABET = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const WINDOW = 4;
+    check(
+      (r) =>
+        Array.from({ length: r.int(0, 30) }, () => ({
+          id: r.pick(ALPHABET),
+          unpublished: r.int(0, 5) === 0,
+        })),
+      (events) => {
+        const gone = new Set<string>();
+        let list: readonly string[] = [];
+        let shown: string[] = [];
+        for (const { id, unpublished } of events) {
+          if (gone.has(id)) continue;
+          if (unpublished) gone.add(id);
+          else list = withRecent(list, item(id));
+
+          const now = list.filter((i) => !gone.has(i)).slice(0, WINDOW);
+          const next = drawn(now, shown);
+          const stayed = shown.filter((i) => now.includes(i));
+          expect([...next].sort()).toEqual([...now].sort());
+          expect(next.filter((i) => shown.includes(i))).toEqual(stayed);
+          if (unpublished) expect(next.slice(0, stayed.length)).toEqual(stayed);
+          else if (!shown.includes(id)) expect(next[0]).toBe(id);
+          expect(drawn(now, next), 'drawn again').toEqual(next);
+          shown = next;
+        }
+      },
+      { shrink: shrinkArray }
+    );
   });
 });
 

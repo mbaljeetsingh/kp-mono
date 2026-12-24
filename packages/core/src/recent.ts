@@ -42,6 +42,31 @@ export function mergeRecent(
 }
 
 /**
+ * The list in the order somebody is looking at it: `rows` as they are now, `shown`
+ * the ids on their screen.
+ *
+ * Playing from Recently played put that shabad first, so the rows moved under the
+ * finger, and moved again with each one the queue went on to. A row already on
+ * screen stays where it is. One that is not goes ahead of them if it was played
+ * since, and after them if it only moved up when another dropped out. Its place
+ * among them tells which: a play goes to the front of `rows`.
+ */
+export function steadyOrder<T extends { id: string }>(
+  rows: readonly T[],
+  shown: readonly string[]
+): T[] {
+  const at = new Map(shown.map((id, index) => [id, index]));
+  const isNew = (row: T) => !at.has(row.id);
+  const kept = rows.filter((row) => !isNew(row));
+  const end = rows.indexOf(kept.at(-1)!) + 1;
+  return [
+    ...rows.slice(0, end).filter(isNew),
+    ...kept.sort((a, b) => at.get(a.id)! - at.get(b.id)!),
+    ...rows.slice(end).filter(isNew),
+  ];
+}
+
+/**
  * What was played on top of `earlier`. Each play moves to the front, so these are
  * the shortest run at the front of `now` that rebuilds it over `earlier`, a
  * replay of an old entry included. Not "what sits ahead of the old head": a

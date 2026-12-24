@@ -9,6 +9,7 @@ import {
   useMoreFromRagi,
   useNewShabads,
   useRecentShabads,
+  useSteadyOrder,
   useSungAtHour,
   type Visiting,
 } from '@kp/api';
@@ -23,6 +24,7 @@ import { ShabadRow } from '~/components/ShabadRow';
 import { ShabadRowSkeletons } from '~/components/ShabadRowSkeletons';
 import { PAGE_MARGIN, ShelfHeader, useHalfPage } from '~/components/Shelf';
 import type { useShabadActions } from '~/lib/use-shabad-actions';
+import { usePage } from '~/lib/page';
 import { playerActions, usePlayer } from '~/lib/player';
 import { useSession } from '~/lib/session';
 import { supabase } from '~/lib/supabase';
@@ -85,19 +87,25 @@ function useRecentShelf() {
     items: data ?? [],
     // How many are on their way: this phone knows what was played before it has the titles.
     coming: isLoading ? Math.min(ids.length, HOME_RECENT) : 0,
-    // Whether the account's list, if there is one, is in those rows yet.
-    settled: recentSettled && !isPlaceholderData,
+    // Whether an account's list has reached this phone, and whether these are its rows yet.
+    recentSettled,
+    loaded: !isPlaceholderData,
   };
 }
 
 /**
  * The way back in. Small, and under what is new: it is the shelf a listener knows.
  * Nothing at all for somebody who has not played yet. What is playing stays on it,
- * lit: left out, replaying a shabad from here looked like playing it removed it.
+ * lit and where it was: left out, replaying a shabad from here looked like playing it
+ * removed it.
  */
 export function RecentShelf() {
   const recent = useRecentShelf();
-  const items = recent.items.slice(0, HOME_RECENT);
+  const atHome = usePage() === '/';
+  const items = useSteadyOrder(recent.items.slice(0, HOME_RECENT), {
+    looking: atHome && recent.recentSettled,
+    loaded: recent.loaded,
+  });
   const currentId = usePlayer((s) => s.current?.id);
   const width = useHalfPage(TILE_GAP);
   if (!items.length && !recent.coming) return null;
@@ -182,7 +190,11 @@ export function HourShelf({ visiting, onMore }: { visiting: Visiting | null; onM
 /** More from whoever was played last. */
 export function RagiMoreShelf({ visiting }: { visiting: Visiting | null }) {
   const recent = useRecentShelf();
-  const { data } = useMoreFromRagi(supabase, visiting, recent.settled ? recent.items : null);
+  const { data } = useMoreFromRagi(
+    supabase,
+    visiting,
+    recent.recentSettled && recent.loaded ? recent.items : null
+  );
   if (!data?.items.length) return null;
 
   return (
