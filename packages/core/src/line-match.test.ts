@@ -84,6 +84,18 @@ describe('hitSegments', () => {
     expect(parts.filter((part) => part.match).map((part) => part.text)).toEqual(['world', 'dream']);
   });
 
+  it('marks the words the search heard, which the term spells another way', () => {
+    const heard = {
+      ...hit,
+      transliteration: { english: '||2|| maiaa || jaise pavan jhulaiaa ||1||' },
+      heard: { first: 1, last: 2, nearness: 0.5 },
+    };
+    const parts = hitSegments(heard, 'Jese Pawan', 'en');
+    // Counted as the database counts: the verse bars and numbers are not words.
+    expect(parts.filter((part) => part.match).map((part) => part.text)).toEqual(['jaise', 'pavan']);
+    expect(parts.map((part) => part.text).join('')).toBe(heard.transliteration.english);
+  });
+
   it('keeps the roman line when nothing explains the match', () => {
     expect(
       hitSegments(hit, 'zzz qqq', 'en')
@@ -129,7 +141,7 @@ describe('groupByLine', () => {
     expect([...headings.keys()]).toEqual(['a']);
   });
 
-  it('keeps groups in the order they arrived, which is most played first', () => {
+  it('keeps groups in the order they arrived', () => {
     const { items } = groupByLine(
       [recording('top', 5, 1), recording('next', 6, 1), recording('top2', 5, 1)],
       [matched(50, 5, 'ਹੋਵਾ ਜਲਿ ਬਸਾ'), matched(60, 6, 'ਹੋਵਾ ਜਲਿ ਬਸਾ')],
@@ -148,6 +160,85 @@ describe('groupByLine', () => {
     );
     expect(items.map((i) => i.id)).toEqual(['direct', 'other']);
     expect([...headings.keys()]).toEqual(['other']);
+  });
+
+  describe('when a line was found by its sound', () => {
+    const heard = (verseId: number, shabadId: number, nearness: number) => ({
+      hit: { ...line(verseId, shabadId, 'x'), heard: { first: 0, last: 0, nearness } },
+    });
+    const shown = (...args: Parameters<typeof groupByLine>) => {
+      const { items, headings } = groupByLine(...args);
+      return { items: items.map((i) => i.id), headings: [...headings.keys()] };
+    };
+
+    it('keeps a recording titled by the nearest line at the top', () => {
+      expect(
+        shown(
+          [recording('titled', 1, 3), recording('inside', 2, 9)],
+          [heard(3, 1, 0.8), heard(5, 2, 0.8)],
+          'man bairagi',
+          'en'
+        )
+      ).toEqual({ items: ['titled', 'inside'], headings: ['inside'] });
+    });
+
+    it('puts one titled by a line further off below the nearer line, under its own', () => {
+      expect(
+        shown(
+          [recording('nearest', 2, 9), recording('titled', 1, 3), recording('last', 4, 9)],
+          [heard(5, 2, 0.8), heard(3, 1, 0.5), heard(7, 4, 0.4)],
+          'man bairagi',
+          'en'
+        )
+      ).toEqual({
+        items: ['nearest', 'titled', 'last'],
+        headings: ['nearest', 'titled', 'last'],
+      });
+    });
+
+    it('puts any of them below a line that reads as typed', () => {
+      expect(
+        shown(
+          [recording('typed', 2, 9), recording('titled', 1, 3)],
+          [matched(5, 2, 'x'), heard(3, 1, 1)],
+          'man bairaagee',
+          'en'
+        )
+      ).toEqual({ items: ['typed', 'titled'], headings: ['typed', 'titled'] });
+    });
+
+    it('explains one that comes after a title or ragi that holds the term', () => {
+      expect(
+        shown(
+          [recording('named', 2, 9, 'Man Bairagi'), recording('titled', 1, 3)],
+          [heard(3, 1, 1)],
+          'man bairagi',
+          'en'
+        )
+      ).toEqual({ items: ['named', 'titled'], headings: ['titled'] });
+    });
+
+    it('explains one that comes after a title that reads as typed', () => {
+      expect(
+        shown(
+          [recording('typed', 2, 5), recording('titled', 1, 3)],
+          [matched(5, 2, 'x'), heard(3, 1, 1)],
+          'man bairaagee',
+          'en'
+        )
+      ).toEqual({ items: ['typed', 'titled'], headings: ['titled'] });
+    });
+
+    it('leaves two at the top that are both titled by what was heard', () => {
+      expect(
+        shown(
+          [recording('nearer', 1, 3), recording('further', 2, 9)],
+          [heard(3, 1, 1), heard(9, 2, 0.6)],
+          'man bairagi',
+          'en'
+        )
+      ).toEqual({ items: ['nearer', 'further'], headings: [] });
+    });
   });
 
   it('leaves a title or ragi search alone', () => {
