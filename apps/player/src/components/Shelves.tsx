@@ -127,13 +127,17 @@ export function RecentShelf() {
               onClick={() =>
                 isCurrent ? playerActions.toggle() : playerActions.playList(items, index)
               }
-              className="group/tile flex h-13 min-w-0 items-center overflow-hidden rounded-md bg-muted text-left hover:bg-accent"
+              className="group flex h-13 min-w-0 items-center overflow-hidden rounded-md bg-muted text-left hover:bg-accent"
             >
               <span className="relative shrink-0">
-                <PlayableArt item={item} className="size-13 rounded-none text-lg" />
+                <PlayableArt
+                  item={item}
+                  className="size-13 rounded-none text-lg"
+                  underPlay={isCurrent ? 'always' : 'hover'}
+                />
                 <span
                   className={cn(
-                    'absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 group-hover/tile:opacity-100',
+                    'absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100',
                     isCurrent && 'opacity-100'
                   )}
                 >

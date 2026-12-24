@@ -26,10 +26,6 @@ import { clock, cn } from '~/lib/utils';
  */
 export type RowView = 'shabad' | 'hour' | 'recording';
 
-// The play overlay covers the tile on hover; initials showing through it read as
-// a mistake rather than a hover state.
-const COVERED = '[&>span]:transition-opacity group-hover:[&>span]:opacity-0';
-
 interface Props {
   item: Playable;
   isCurrent: boolean;
@@ -48,6 +44,7 @@ export function ShabadRow({ item, isCurrent, playing, view = 'shabad', onPlay }:
   // Labels say what sets this row apart from the next.
   const name = recording && ragi ? ragi : item.title;
   const lit = isCurrent ? 'text-primary' : undefined;
+  const underPlay = isCurrent ? 'always' : 'hover';
 
   function toggle() {
     if (isCurrent) playerActions.toggle();
@@ -89,13 +86,11 @@ export function ShabadRow({ item, isCurrent, playing, view = 'shabad', onPlay }:
             name={name}
             src={artistPhotoUrl(item.artistPhoto)}
             rounded="full"
-            className={cn('size-11 text-lg', COVERED, isCurrent && '[&>span]:opacity-0')}
+            className="size-11 text-lg"
+            underPlay={underPlay}
           />
         ) : (
-          <PlayableArt
-            item={item}
-            className={cn('size-11 text-lg', COVERED, isCurrent && '[&>span]:opacity-0')}
-          />
+          <PlayableArt item={item} className="size-11 text-lg" underPlay={underPlay} />
         )}
         {/* Redundant for a mouse now that the row plays, and the reason this
             still works from a keyboard: it is the row's focusable control, and
