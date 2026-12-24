@@ -7,7 +7,13 @@
  * lines already sung and the ones coming are the context that makes the lit
  * one mean anything.
  */
-import { highlightVerseId, isAligned, verseSegments, type ReadAlongTextSize } from '@kp/core';
+import {
+  highlightVerseId,
+  isAligned,
+  verseSegments,
+  type ReadAlongTextSize,
+  type VerseSegment,
+} from '@kp/core';
 import { useShabadText, useWithTimings } from '@kp/api';
 import { ShabadSearch } from '@kp/ui/app/shabad-search';
 import { Button } from '@kp/ui/button';
@@ -36,6 +42,27 @@ const LINE_SIZE: Record<ReadAlongTextSize, string> = {
  * than the panel at the large size, and those still have to wrap.
  */
 const CLOSING_MARK = /(\S+\s+(?:[੦-੯]+\s+)?[।॥][੦-੯।॥]*)/;
+
+/** The same in larivaar, which comes a word to a segment: a number or a mark by itself. */
+const MARK_ALONE = /^[੦-੯।॥]+$/;
+
+/** The line in pieces to draw, each of which stays on one row if it is `held`. */
+function versePieces(segments: VerseSegment[]): { held: boolean; runs: VerseSegment[] }[] {
+  const pieces: { held: boolean; runs: VerseSegment[] }[] = [];
+  for (const segment of segments) {
+    const before = pieces.at(-1);
+    if (before && MARK_ALONE.test(segment.text)) {
+      before.held = true;
+      before.runs.push(segment);
+      continue;
+    }
+    // A split with a capture puts what it matched at the odd places.
+    segment.text.split(CLOSING_MARK).forEach((text, at) => {
+      if (text) pieces.push({ held: at % 2 === 1, runs: [{ ...segment, text }] });
+    });
+  }
+  return pieces;
+}
 
 /**
  * The panel is the reader's once they scroll it — for a while.
@@ -219,18 +246,13 @@ export function LyricsPanel({ className }: { className?: string }) {
                   : 'border-transparent'
               )}
             >
-              {verseSegments(line, options).map((segment, index) => (
-                <span key={index} className={segment.accent ? 'text-highlight' : undefined}>
-                  {segment.text.split(CLOSING_MARK).map((part, at) =>
-                    // A split with a capture puts what it matched at the odd places.
-                    at % 2 ? (
-                      <span key={at} className="inline-block">
-                        {part}
-                      </span>
-                    ) : (
-                      part
-                    )
-                  )}
+              {versePieces(verseSegments(line, options)).map((piece, index) => (
+                <span key={index} className={piece.held ? 'inline-block' : undefined}>
+                  {piece.runs.map((run, at) => (
+                    <span key={at} className={run.accent ? 'text-highlight' : undefined}>
+                      {run.text}
+                    </span>
+                  ))}
                 </span>
               ))}
               {options.transliteration && line.transliteration?.english ? (
