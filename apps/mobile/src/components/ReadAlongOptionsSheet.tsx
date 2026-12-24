@@ -53,9 +53,20 @@ export function ReadAlongOptionsSheet({
       </Pressable>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <Pressable className="flex-1 justify-end bg-black/20" onPress={() => setOpen(false)}>
+        {/* On `accessible`, here and below: see ShabadActions. */}
+        <Pressable
+          accessible={false}
+          importantForAccessibility="no"
+          className="flex-1 justify-end bg-black/20"
+          onPress={() => setOpen(false)}
+        >
           {/* Stops a tap inside the sheet from dismissing it. */}
-          <Pressable className="rounded-t-2xl bg-popover pb-8 pt-2" onPress={() => {}}>
+          <Pressable
+            accessible={false}
+            importantForAccessibility="no"
+            className="rounded-t-2xl bg-popover pb-8 pt-2"
+            onPress={() => {}}
+          >
             <View className="flex-row items-center justify-between px-4 pb-2">
               <Text className="font-display text-lg text-foreground">Read along</Text>
               <Pressable

@@ -8,7 +8,7 @@
  * one mean anything.
  */
 import { highlightVerseId, isAligned, verseSegments, type ReadAlongTextSize } from '@kp/core';
-import { useShabadText } from '@kp/api';
+import { useShabadText, useWithTimings } from '@kp/api';
 import { ShabadSearch } from '@kp/ui/app/shabad-search';
 import { Button } from '@kp/ui/button';
 import { X } from 'lucide-react';
@@ -18,6 +18,7 @@ import { usePlayer } from '~/lib/player';
 import { BANIDB_BASE } from '~/lib/links';
 import { useReadAlongOptions } from '~/lib/read-along-options';
 import { useSearchScript } from '~/lib/search-script';
+import { supabase } from '~/lib/supabase';
 import { cn } from '~/lib/utils';
 
 const LINE_SIZE: Record<ReadAlongTextSize, string> = {
@@ -40,7 +41,10 @@ const READER_HOLD_MS = 8000;
 
 export function LyricsPanel({ className }: { className?: string }) {
   const [script, setScript] = useSearchScript();
-  const current = usePlayer((s) => s.current);
+  const current = useWithTimings(
+    supabase,
+    usePlayer((s) => s.current)
+  );
   const position = usePlayer((s) => s.position);
   const [options] = useReadAlongOptions();
 
@@ -238,8 +242,8 @@ export function LyricsPanel({ className }: { className?: string }) {
 
       {/* Unaligned renditions hold the tagger's line rather than following the
           singing. Said once, at the foot, so nobody reads the static highlight
-          as a bug. */}
-      {lines.length && !isAligned(current) ? (
+          as a bug. Null and not undefined, which is not known yet. */}
+      {lines.length && current?.lineTimings === null ? (
         <p className="py-4 text-center text-xs text-muted-foreground/60">
           This rendition has no line timings yet — the highlight is the tagged line.
         </p>

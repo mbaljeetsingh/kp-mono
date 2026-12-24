@@ -9,7 +9,7 @@ import { useCallback, useState } from 'react';
 
 import { ShabadActions } from '~/components/ShabadActions';
 
-export function useShabadActions() {
+export function useShabadActions({ inPlayer = false } = {}) {
   const [item, setItem] = useState<Playable | null>(null);
 
   const onMore = useCallback((next: Playable) => setItem(next), []);
@@ -17,6 +17,6 @@ export function useShabadActions() {
 
   return {
     onMore,
-    sheet: <ShabadActions item={item} open={item !== null} onClose={close} />,
+    sheet: <ShabadActions item={item} open={item !== null} onClose={close} inPlayer={inPlayer} />,
   };
 }

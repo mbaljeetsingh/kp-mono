@@ -11,7 +11,7 @@
  * to fetch it from. That copy is what a listener deliberately kept, unlike the
  * queue's, which is why it may go stale here and not there.
  */
-import { fetchShabadText, type ShabadText } from '@kp/api';
+import { fetchShabadText, shabadById, type ShabadText } from '@kp/api';
 import {
   confirmedKbps,
   id3Size,
@@ -19,6 +19,7 @@ import {
   isExpectedSlice,
   readMp3Layout,
   sliceBytes,
+  withTimings,
   type Mp3Layout,
   type Playable,
 } from '@kp/core';
@@ -28,6 +29,7 @@ import { useMMKVString } from 'react-native-mmkv';
 
 import { BANIDB_BASE } from './links';
 import { mmkv } from './storage';
+import { supabase } from './supabase';
 
 const KEY = 'kp:downloads';
 
@@ -147,21 +149,44 @@ async function fetchSlice(item: Playable): Promise<void> {
 
   const dir = folder();
   if (!dir.exists) dir.create({ intermediates: true });
-  const fileName = `${item.id}.mp3`;
-  const file = await File.downloadFileAsync(item.url, fileFor(fileName), {
-    headers: { Range: `bytes=${from}-${to}` },
-    idempotent: true,
-  });
+  // Removed and asked for again while it plays, the file is still here, open in the
+  // player. Fetched again, Android empties it first, and the rest of it is silence.
+  const file =
+    findLocal(item.url, { start: item.startSec!, end: item.endSec! }) ??
+    (await File.downloadFileAsync(item.url, fileFor(`${item.id}.mp3`), {
+      headers: { Range: `bytes=${from}-${to}` },
+      idempotent: true,
+    }));
   if (!isExpectedSlice(file.size, layout, { from, to })) {
     file.delete();
     throw new Error('The download did not arrive whole. Try again.');
   }
-  // Asked for after the audio, and allowed to fail: the audio is what was asked
-  // for, and it is worth keeping even if BaniDB is having a bad moment.
-  const text = item.shabadId
-    ? await fetchShabadText(BANIDB_BASE, item.shabadId).catch(() => undefined)
-    : undefined;
-  write({ ...read(), [item.id]: { item, fileName, bytes: file.size, text } });
+  // On record as soon as it is whole, because a file no record claims is deleted at the
+  // next launch. The words are not waited for: an answer that never came would keep a
+  // finished download off the list.
+  write({ ...read(), [item.id]: { item, fileName: file.name, bytes: file.size } });
+  void addWords(item.id);
+}
+
+/**
+ * The words, and where each line is sung if the item came without that: the shabad that
+ * is on when the app opens is from a saved queue, which has no timings. Both may fail,
+ * and are then asked for again at the next launch.
+ */
+async function addWords(id: string): Promise<void> {
+  const entry = read()[id];
+  if (!entry) return;
+  const { shabadId, lineTimings } = entry.item;
+  const [text, row] = await Promise.all([
+    entry.text ??
+      (shabadId ? fetchShabadText(BANIDB_BASE, shabadId).catch(() => undefined) : undefined),
+    lineTimings === undefined ? shabadById(supabase, id).catch(() => null) : null,
+  ]);
+  const all = read();
+  const kept = all[id];
+  // Removed while they were on their way, or kept again as another shabad.
+  if (!kept || kept.item.shabadId !== shabadId) return;
+  write({ ...all, [id]: { ...kept, item: withTimings(kept.item, row), text } });
 }
 
 export function removeDownload(id: string) {
@@ -178,8 +203,12 @@ export function removeAllDownloads() {
   sweep();
 }
 
-/** The name of the file the player has open, which is left alone until it moves on. */
-let playingFile: string | null = null;
+/**
+ * The file the player has open, and the slice it holds. Left alone until the player moves
+ * on, and played from until then though its download was removed: offline there is
+ * nothing else to play it from, and Play did nothing.
+ */
+let open: { fileName: string; url: string; start: number; end: number } | null = null;
 
 /**
  * Delete every file no record claims. Removing a download only drops its record
@@ -193,7 +222,7 @@ function sweep() {
     const kept = new Set(Object.values(read()).map((e) => e.fileName));
     for (const entry of dir.list()) {
       if (!(entry instanceof File)) continue;
-      if (kept.has(entry.name) || entry.name === playingFile) continue;
+      if (kept.has(entry.name) || entry.name === open?.fileName) continue;
       if (inFlight.has(entry.name.replace(/\.mp3$/, ''))) continue;
       entry.delete();
     }
@@ -204,6 +233,9 @@ function sweep() {
 
 // At launch, with nothing playing and nothing under way.
 sweep();
+for (const [id, { item, text }] of Object.entries(read())) {
+  if ((item.shabadId && !text) || item.lineTimings === undefined) void addWords(id);
+}
 
 /**
  * The local file for what is about to load, if there is one. Called by the audio
@@ -212,39 +244,48 @@ sweep();
  */
 export function localSource(url: string, segment?: { start: number; end: number }): string | null {
   const next = segment ? findLocal(url, segment) : null;
-  const name = next?.name ?? null;
-  if (name !== playingFile) {
-    playingFile = name;
-    sweep();
-  }
+  const before = open?.fileName;
+  open = next && segment ? { fileName: next.name, url, ...segment } : null;
+  if (open?.fileName !== before) sweep();
   return next?.uri ?? null;
 }
 
 function findLocal(url: string, segment: { start: number; end: number }): File | null {
-  for (const entry of Object.values(read())) {
-    const { item } = entry;
-    if (item.url !== url || item.startSec !== segment.start || item.endSec !== segment.end) {
-      continue;
-    }
-    // Gone from under the record (the listener cleared storage, say): play from
-    // the archive rather than fail.
-    const file = fileFor(entry.fileName);
-    return file.exists ? file : null;
-  }
-  return null;
+  const slices = Object.values(read()).map(({ fileName, item }) => ({
+    fileName,
+    url: item.url,
+    start: item.startSec,
+    end: item.endSec,
+  }));
+  const held = [...slices, ...(open ? [open] : [])].find(
+    (at) => at.url === url && at.start === segment.start && at.end === segment.end
+  );
+  if (!held) return null;
+  // Gone from under the record (the listener cleared storage, say): play from
+  // the archive rather than fail.
+  const file = fileFor(held.fileName);
+  return file.exists ? file : null;
 }
 
-/** Whether this exact rendition is on the phone, file and all. One line of it is, too. */
+/** Whether this exact rendition can play from the phone, file and all. One line of it can, too. */
 export function isDownloaded(item: Playable): boolean {
   const { url, startSec, endSec } = inFull(item);
   if (startSec == null || endSec == null) return false;
   return findLocal(url, { start: startSec, end: endSec }) !== null;
 }
 
-/** The words of a shabad, if a download holds them. Renditions of one shabad share them. */
-export function savedShabadText(shabadId: number | null | undefined): ShabadText | undefined {
-  if (!shabadId) return undefined;
-  return Object.values(read()).find((e) => e.item.shabadId === shabadId && e.text)?.text;
+/**
+ * The words of a shabad, if a download holds them. Renditions of one shabad share them.
+ * As a hook, so that words which came with a download replace a panel saying they could
+ * not be reached; and memoised, because the full player renders with every position
+ * update and this parses the whole list.
+ */
+export function useSavedShabadText(shabadId: number | null | undefined): ShabadText | undefined {
+  const [raw] = useMMKVString(KEY, mmkv);
+  return useMemo(() => {
+    if (!shabadId) return undefined;
+    return Object.values(parse(raw)).find((e) => e.item.shabadId === shabadId && e.text)?.text;
+  }, [raw, shabadId]);
 }
 
 /** What is kept here, newest last, and how much room it takes. */

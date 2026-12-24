@@ -89,9 +89,20 @@ export function AccountButton() {
       </Pressable>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
-        <Pressable className="flex-1 justify-end bg-black/50" onPress={close}>
+        {/* On `accessible`, here and below: see ShabadActions. */}
+        <Pressable
+          accessible={false}
+          importantForAccessibility="no"
+          className="flex-1 justify-end bg-black/50"
+          onPress={close}
+        >
           {/* Stops a tap inside the sheet from dismissing it. */}
-          <Pressable className="rounded-t-2xl bg-popover pb-8 pt-2" onPress={() => {}}>
+          <Pressable
+            accessible={false}
+            importantForAccessibility="no"
+            className="rounded-t-2xl bg-popover pb-8 pt-2"
+            onPress={() => {}}
+          >
             <View className="flex-row items-center gap-2 px-4 pb-2">
               <View className="min-w-0 flex-1">
                 <Text className="font-display text-lg text-foreground">

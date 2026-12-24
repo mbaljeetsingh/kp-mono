@@ -27,6 +27,15 @@ export function highlightVerseId(item: Playable | null, position: number): numbe
   return lineAt(timings, position)?.verse_id ?? null;
 }
 
+/**
+ * `item`, with the timings its row has if it came without any: the saved queue leaves
+ * them out. Not once the row is linked to another shabad, whose lines they would name.
+ */
+export function withTimings(item: Playable, row: Playable | null | undefined): Playable {
+  if (item.lineTimings !== undefined || !row || row.shabadId !== item.shabadId) return item;
+  return { ...item, lineTimings: row.lineTimings };
+}
+
 /** Does this rendition follow the singing, or just hold the tagged line? */
 export function isAligned(item: Playable | null): boolean {
   return (item?.lineTimings?.length ?? 0) > 0;
