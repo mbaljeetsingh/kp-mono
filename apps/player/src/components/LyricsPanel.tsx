@@ -7,18 +7,12 @@
  * lines already sung and the ones coming are the context that makes the lit
  * one mean anything.
  */
-import {
-  highlightVerseId,
-  isAligned,
-  verseSegments,
-  type ReadAlongTextSize,
-  type VerseSegment,
-} from '@kp/core';
+import { highlightVerseId, isAligned, versePieces, type ReadAlongTextSize } from '@kp/core';
 import { useShabadText, useWithTimings } from '@kp/api';
 import { ShabadSearch } from '@kp/ui/app/shabad-search';
 import { Button } from '@kp/ui/button';
 import { X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 
 import { usePlayer } from '~/lib/player';
 import { BANIDB_BASE } from '~/lib/links';
@@ -32,37 +26,6 @@ const LINE_SIZE: Record<ReadAlongTextSize, string> = {
   medium: 'text-[19px] leading-8',
   large: 'text-[26px] leading-10',
 };
-
-/**
- * The word before a closing mark, with the mark: `ਗਾਈਐ ॥`, `ਦਾਤੇ ॥੧॥`, `ਘਰੁ ੧ ॥`.
- *
- * Kept on one row. A browser may break before a `॥` and again after it, so a line that
- * just missed fitting left the mark, or half of a `॥੨॥੨॥`, on a row of its own. Drawn as
- * an inline block rather than `nowrap`: the counts that close a whole section are wider
- * than the panel at the large size, and those still have to wrap.
- */
-const CLOSING_MARK = /(\S+\s+(?:[੦-੯]+\s+)?[।॥][੦-੯।॥]*)/;
-
-/** The same in larivaar, which comes a word to a segment: a number or a mark by itself. */
-const MARK_ALONE = /^[੦-੯।॥]+$/;
-
-/** The line in pieces to draw, each of which stays on one row if it is `held`. */
-function versePieces(segments: VerseSegment[]): { held: boolean; runs: VerseSegment[] }[] {
-  const pieces: { held: boolean; runs: VerseSegment[] }[] = [];
-  for (const segment of segments) {
-    const before = pieces.at(-1);
-    if (before && MARK_ALONE.test(segment.text)) {
-      before.held = true;
-      before.runs.push(segment);
-      continue;
-    }
-    // A split with a capture puts what it matched at the odd places.
-    segment.text.split(CLOSING_MARK).forEach((text, at) => {
-      if (text) pieces.push({ held: at % 2 === 1, runs: [{ ...segment, text }] });
-    });
-  }
-  return pieces;
-}
 
 /**
  * The panel is the reader's once they scroll it — for a while.
@@ -238,22 +201,27 @@ export function LyricsPanel({ className }: { className?: string }) {
                 // shifts the text beside it.
                 'rounded-r-md border-l-2 px-3 py-1.5 font-gurbani text-verse transition-colors',
                 LINE_SIZE[options.textSize],
-                // Larivaar has no spaces to wrap at, and a whole line is wider
-                // than the panel.
+                // Larivaar has no spaces to wrap at. It wraps between its words, but
+                // one drawn whole (see `verseSegments`) is wider than the panel.
                 options.larivaar && 'wrap-anywhere',
                 isLit
                   ? 'border-highlight bg-linear-to-r from-verse-active-from to-verse-active-to font-semibold'
                   : 'border-transparent'
               )}
             >
-              {versePieces(verseSegments(line, options)).map((piece, index) => (
-                <span key={index} className={piece.held ? 'inline-block' : undefined}>
-                  {piece.runs.map((run, at) => (
-                    <span key={at} className={run.accent ? 'text-highlight' : undefined}>
-                      {run.text}
-                    </span>
-                  ))}
-                </span>
+              {versePieces(line, options).map((piece, index) => (
+                <Fragment key={index}>
+                  {options.larivaar ? <wbr /> : null}
+                  {/* An inline block rather than `nowrap`: the counts that close a whole
+                      section are wider than the panel at the large size, and have to wrap. */}
+                  <span className={piece.held ? 'inline-block' : undefined}>
+                    {piece.runs.map((run, at) => (
+                      <span key={at} className={run.accent ? 'text-highlight' : undefined}>
+                        {run.text}
+                      </span>
+                    ))}
+                  </span>
+                </Fragment>
               ))}
               {options.transliteration && line.transliteration?.english ? (
                 <span

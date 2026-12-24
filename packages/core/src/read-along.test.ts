@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import {
   DEFAULT_READ_ALONG_OPTIONS,
+  joinedVerseSegments,
   parseReadAlongOptions,
   readAlongOptionsFromJson,
   verseGurmukhi,
+  versePieces,
   verseSegments,
 } from './read-along';
 
@@ -96,5 +98,91 @@ describe('verseSegments', () => {
     expect(verseSegments({ verse: line.verse }, { larivaar: true })).toEqual([
       { text: line.verse.unicode, accent: false },
     ]);
+  });
+});
+
+/** A verse as BaniDB sends it, both ways of writing it. */
+const verse = (unicode: string) => ({
+  verse: { unicode },
+  larivaar: { unicode: unicode.replace(/\s+/g, '') },
+});
+
+describe('versePieces', () => {
+  const held = (unicode: string, larivaar = false) =>
+    versePieces(verse(unicode), { larivaar })
+      .filter((piece) => piece.held)
+      .map((piece) => piece.runs.map((run) => run.text).join(''));
+
+  it('keeps a closing mark with the word before it', () => {
+    expect(versePieces(verse('ਆਦਿ ਸਚੁ ਜੁਗਾਦਿ ਸਚੁ ॥੧॥'), { larivaar: false })).toEqual([
+      { held: false, runs: [{ text: 'ਆਦਿ ਸਚੁ ਜੁਗਾਦਿ ', accent: false }] },
+      { held: true, runs: [{ text: 'ਸਚੁ ॥੧॥', accent: false }] },
+    ]);
+  });
+
+  it('keeps each mark of a line that has two', () => {
+    expect(held('ਸੁਖ ਸਮੂਹ ਕੇ ਦਾਤੇ ॥੧॥ ਰਹਾਉ ॥')).toEqual(['ਦਾਤੇ ॥੧॥', 'ਰਹਾਉ ॥']);
+  });
+
+  it('keeps the number that ends a heading with the word it counts', () => {
+    expect(held('ਰਾਗੁ ਬਿਲਾਵਲੁ ਮਹਲਾ ੧ ਚਉਪਦੇ ਘਰੁ ੧ ॥')).toEqual(['ਘਰੁ ੧ ॥']);
+    expect(held('ਰਾਗੁ ਬਿਲਾਵਲੁ ਮਹਲਾ ੧ ਚਉਪਦੇ ਘਰੁ ੧ ॥', true)).toEqual(['ਮਹਲਾ੧', 'ਘਰੁ੧॥']);
+  });
+
+  it('keeps the mark and the colours of larivaar', () => {
+    expect(versePieces(verse('ਆਦਿ ਸਚੁ ॥੧॥'), { larivaar: true })).toEqual([
+      { held: false, runs: [{ text: 'ਆਦਿ', accent: false }] },
+      {
+        held: true,
+        runs: [
+          { text: 'ਸਚੁ', accent: true },
+          { text: '॥੧॥', accent: false },
+        ],
+      },
+    ]);
+  });
+
+  it('holds a word its mark is already joined to', () => {
+    expect(held('ਛਾਹਿ ਮੁਹਿ ਲਾਵੈ।', true)).toEqual(['ਲਾਵੈ।']);
+  });
+
+  it('holds nothing in a line with no mark', () => {
+    expect(held('ਆਦਿ ਸਚੁ ਜੁਗਾਦਿ ਸਚੁ')).toEqual([]);
+  });
+});
+
+describe('joinedVerseSegments', () => {
+  const text = (unicode: string, larivaar = false) =>
+    joinedVerseSegments(verse(unicode), { larivaar }).map((segment) => segment.text);
+
+  it('joins a mark to its word, and the parts of the mark to each other', () => {
+    expect(text('ਆਦਿ ਸਚੁ ॥੨॥੨॥')).toEqual(['ਆਦਿ ', 'ਸਚੁ\u00a0॥\ufeff੨॥\ufeff੨॥']);
+  });
+
+  it('lets larivaar wrap between its words, and nowhere in the last one', () => {
+    expect(text('ਆਦਿ ਸਚੁ ਜੁਗਾਦਿ ਸਚੁ ॥੧॥', true)).toEqual([
+      'ਆਦਿ',
+      '\u200bਸਚੁ',
+      '\u200bਜੁਗਾਦਿ',
+      '\u200bਸਚੁ',
+      '॥\ufeff੧॥',
+    ]);
+  });
+
+  it('leaves a count longer than a phone is wide free to wrap', () => {
+    for (const count of ['॥੨॥੩੯॥੧੩॥੧੫॥੬੭॥', '॥੨॥੨੧॥੯॥੧੧॥੧੦॥੧੦॥੨੨॥੬੦॥੧੪੩॥']) {
+      expect(text(`ਦਿਖਾਈ ${count}`)).toEqual([`ਦਿਖਾਈ ${count}`]);
+      expect(text(`ਦਿਖਾਈ ${count}`, true)).toEqual(['ਦਿਖਾਈ', count]);
+    }
+  });
+
+  it('adds nothing that can be seen', () => {
+    for (const unicode of ['ਸੁਖ ਸਮੂਹ ਕੇ ਦਾਤੇ ॥੧॥ ਰਹਾਉ ॥', 'ਮਹਲਾ ੫ ॥', 'ਆਦਿ ਸਚੁ']) {
+      const seen = text(unicode)
+        .join('')
+        .replace(/\u00a0/g, ' ')
+        .replace(/[\u200b\ufeff]/g, '');
+      expect(seen).toBe(unicode);
+    }
   });
 });

@@ -110,3 +110,87 @@ export function verseSegments(
     return { text, accent: counted % 2 === 0 };
   });
 }
+
+/**
+ * The word before a closing mark, with the mark: `ਗਾਈਐ ॥`, `ਦਾਤੇ ॥੧॥`, `ਘਰੁ ੧ ॥`, and
+ * `ਲਾਵੈ।`, as Bhai Gurdas Ji's lines have it, which larivaar can split too.
+ *
+ * Kept on one row. Text may wrap before a `॥` and again after it, so a line that just
+ * missed fitting left the mark, or half of a `॥੨॥੨॥`, on a row of its own.
+ */
+const CLOSING_MARK = /(\S+\s*(?:[੦-੯]+\s+)?[।॥][੦-੯।॥]*)/;
+
+/** The same in larivaar, which comes a word to a segment: a number or a mark by itself. */
+const MARK_ALONE = /^[੦-੯।॥]+$/;
+
+/** A piece of a line. A `held` one is a word and the mark that closes it. */
+export interface VersePiece {
+  held: boolean;
+  runs: VerseSegment[];
+}
+
+/** The line in pieces to draw, each of which stays on one row if it is `held`. */
+export function versePieces(
+  line: { verse?: VerseText; larivaar?: VerseText },
+  options: Pick<ReadAlongOptions, 'larivaar'>
+): VersePiece[] {
+  const pieces: VersePiece[] = [];
+  for (const segment of verseSegments(line, options)) {
+    const before = pieces.at(-1);
+    if (before && MARK_ALONE.test(segment.text)) {
+      before.held = true;
+      before.runs.push(segment);
+      continue;
+    }
+    // A split with a capture puts what it matched at the odd places.
+    segment.text.split(CLOSING_MARK).forEach((text, at) => {
+      if (text) pieces.push({ held: at % 2 === 1, runs: [{ ...segment, text }] });
+    });
+  }
+  return pieces;
+}
+
+/**
+ * The longest held piece joined for a phone. The counts that close a whole section run
+ * past the width of a small one at the large size, where `ਦਿਖਾਈ॥੨॥੩੯॥੧੩॥੧੫॥੬੭॥`, at 20,
+ * is already too wide: joined, it lost its last mark instead of wrapping after one.
+ */
+const JOINED_MAX = 19;
+
+/**
+ * Keeps what is on either side of it on one row, and draws nothing. The older of the two
+ * characters that do: Mukta Mahee has neither, and for U+2060 Android goes looking for
+ * another font.
+ */
+const JOINER = '\ufeff';
+
+/** A place a row may end, and draws nothing. */
+const MAY_WRAP = '\u200b';
+
+/**
+ * The line for a phone, whose text has no box to hold a piece in: the pieces are joined
+ * instead by characters that a row does not break at.
+ *
+ * Larivaar has no spaces to break at either, and without one a row ends in the middle of
+ * whichever word fills it. So it may end before any word: with only the last one marked,
+ * Android evened out the rows before it and took one more than it needed.
+ */
+export function joinedVerseSegments(
+  line: { verse?: VerseText; larivaar?: VerseText },
+  options: Pick<ReadAlongOptions, 'larivaar'>
+): VerseSegment[] {
+  return versePieces(line, options).flatMap(({ held, runs }, index) => {
+    const length = runs.reduce((sum, run) => sum + run.text.length, 0);
+    const joined = held && length <= JOINED_MAX;
+    return runs.map((run, at) => {
+      const text = joined
+        ? run.text
+            .replace(/\s+/g, '\u00a0')
+            // A row may end after a mark, so a joiner before whatever follows it.
+            .replace(/([।॥])(?=.)/g, `$1${JOINER}`)
+        : run.text;
+      const startsWord = options.larivaar && index > 0 && at === 0;
+      return { ...run, text: startsWord ? MAY_WRAP + text : text };
+    });
+  });
+}
