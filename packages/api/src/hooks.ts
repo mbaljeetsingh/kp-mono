@@ -19,10 +19,12 @@ import {
   newSince,
   ragiToFollow,
   VISIT_GAP_MS,
+  withTimings,
   type DayPart,
   type Playable,
   type SearchScript,
 } from '@kp/core';
+import { useMemo } from 'react';
 
 import { MIN_FIRST_LETTERS } from './banidb';
 import type { KpClient } from './client';
@@ -37,6 +39,7 @@ import {
   pickShabads,
   recordingsOf,
   searchPage,
+  shabadById,
   shabadsByArtist,
   shabadsByIds,
   shabadsSungIn,
@@ -245,6 +248,30 @@ export function useShabadRecordings(
     queryFn: () => recordingsOf(client, shabadId!),
     enabled: shabadId !== null,
   });
+}
+
+/**
+ * What is on, with where its lines are sung.
+ *
+ * The saved queue leaves that out, so after a reload it is read again here: the words
+ * stood still for every shabad a listener came back to, over a note that it has no
+ * timings. `lineTimings` left undefined is not known, and null is that it has none.
+ *
+ * `kept` is a copy on the phone, for when there is no connection to read them over. The
+ * row goes before it: a copy never refreshes, and the aligner may have been over it since.
+ */
+export function useWithTimings(
+  client: KpClient,
+  item: Playable | null,
+  kept?: Playable
+): Playable | null {
+  const { data: row } = useQuery({
+    queryKey: keys.shabads.one(item?.id ?? ''),
+    queryFn: () => shabadById(client, item!.id),
+    enabled: Boolean(item?.shabadId) && item?.lineTimings === undefined,
+  });
+  // The same object until something changes: the players render ten times a second.
+  return useMemo(() => item && withTimings(withTimings(item, row), kept), [item, row, kept]);
 }
 
 export function useArtists(client: KpClient): UseQueryResult<Artist[]> {

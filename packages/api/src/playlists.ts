@@ -160,25 +160,35 @@ export function usePlaylistItems(client: KpClient, id: string) {
   });
 }
 
-/** Every mutation invalidates the list, so counts and names never drift. */
+/**
+ * Every mutation invalidates the list, so counts and names never drift.
+ *
+ * Offline they fail at once, and the callers say so. Held for a connection, a press
+ * did nothing and said nothing, and "Added to …" came up out of nowhere when it returned.
+ */
 export function usePlaylistMutations(client: KpClient, userId: string | null) {
   const queryClient = useQueryClient();
   const invalidate = () => queryClient.invalidateQueries({ queryKey: keys.playlists.all });
+  const networkMode = 'always';
 
   return {
     create: useMutation({
+      networkMode,
       mutationFn: (name: string) => createPlaylist(client, userId!, name),
       onSuccess: invalidate,
     }),
     rename: useMutation({
+      networkMode,
       mutationFn: ({ id, name }: { id: string; name: string }) => renamePlaylist(client, id, name),
       onSuccess: invalidate,
     }),
     remove: useMutation({
+      networkMode,
       mutationFn: (id: string) => deletePlaylist(client, id),
       onSuccess: invalidate,
     }),
     addItem: useMutation({
+      networkMode,
       mutationFn: ({ playlistId, renditionId }: { playlistId: string; renditionId: string }) =>
         addPlaylistItem(client, playlistId, renditionId),
       // Both, like removeItem: the list page reads the count and the playlist
@@ -192,6 +202,7 @@ export function usePlaylistMutations(client: KpClient, userId: string | null) {
       },
     }),
     removeItem: useMutation({
+      networkMode,
       mutationFn: ({ playlistId, renditionId }: { playlistId: string; renditionId: string }) =>
         removePlaylistItem(client, playlistId, renditionId),
       onSuccess: (_data, vars) => {

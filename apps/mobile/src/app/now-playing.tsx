@@ -5,11 +5,12 @@
  * transport is pinned below the scrolling text for the reason every music app
  * puts it there: the bottom third of a phone is where a thumb already rests.
  */
-import { useShabadText } from '@kp/api';
+import { useShabadText, useWithTimings } from '@kp/api';
 import {
   artworkFor,
   clock,
   highlightVerseId,
+  inFull,
   isAligned,
   playableTile,
   REPEAT_LABELS,
@@ -20,9 +21,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
   ChevronDown,
-  Share2,
   X,
   Heart,
+  MoreHorizontal,
   Pause,
   Play,
   Repeat,
@@ -31,7 +32,7 @@ import {
   SkipBack,
   SkipForward,
 } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Screen } from '~/components/Screen';
@@ -39,7 +40,7 @@ import { BANIDB_BASE } from '~/lib/links';
 import { PlayableArt } from '~/components/ArtTile';
 import { QueueList } from '~/components/QueueList';
 import { ReadAlongLine } from '~/components/ReadAlongLine';
-import { savedShabadText } from '~/lib/downloads';
+import { useSavedItem, useSavedShabadText } from '~/lib/downloads';
 import { ReadAlongOptionsSheet } from '~/components/ReadAlongOptionsSheet';
 import { useReadAlongOptions } from '~/lib/read-along-options';
 import { SeekBar } from '~/components/SeekBar';
@@ -50,10 +51,11 @@ import { useSession } from '~/lib/session';
 import { useIsOnline } from '~/lib/network';
 import { playerActions, usePlayer } from '~/lib/player';
 import { usePlayerShuffle } from '~/lib/shuffle';
-import { shareRendition } from '~/lib/share';
 import { skipToNext } from '~/lib/skip';
+import { supabase } from '~/lib/supabase';
 import { useColors } from '~/lib/theme';
 import { useOpenRagi } from '~/lib/use-open-ragi';
+import { useShabadActions } from '~/lib/use-shabad-actions';
 
 /** BaniDB, direct on native: there is no browser origin to be blocked by CORS. */
 
@@ -64,7 +66,8 @@ export default function NowPlayingScreen() {
   const router = useRouter();
   const openRagi = useOpenRagi();
 
-  const current = usePlayer((s) => s.current);
+  const loaded = usePlayer((s) => s.current);
+  const current = useWithTimings(supabase, loaded, useSavedItem(loaded?.id));
   const [script] = useSearchScript();
   const [readAlong, setReadAlong] = useReadAlongOptions();
   const playing = usePlayer((s) => s.playing);
@@ -101,10 +104,7 @@ export default function NowPlayingScreen() {
   }, [current?.id]);
 
   const shabadId = current?.shabadId ?? lookedUp;
-  // Memoised: this screen renders with every position update, and the lookup
-  // parses the whole download list.
-  const savedText = useMemo(() => savedShabadText(shabadId), [shabadId]);
-  const query = useShabadText(BANIDB_BASE, shabadId, savedText);
+  const query = useShabadText(BANIDB_BASE, shabadId, useSavedShabadText(shabadId));
   const lines = query.data?.verses ?? [];
   // Timings belong to the tagged rendition, so a looked-up shabad lights
   // nothing — there is nothing aligning it to this audio.
@@ -130,6 +130,7 @@ export default function NowPlayingScreen() {
     }));
   const keysUp = lookup.keysOpen && script === 'pa' && tab === 'lyrics' && !shabadId;
   const { favorites } = useSession();
+  const { onMore, sheet } = useShabadActions({ inPlayer: true });
 
   /**
    * Follow the singing.
@@ -290,11 +291,11 @@ export default function NowPlayingScreen() {
           Now playing
         </Text>
         <View className="flex-1 flex-row justify-end">
-          {/* A broadcast has no rendition behind it: nothing to save or link to. */}
+          {/* A broadcast has no rendition behind it: nothing to save, keep or link to. */}
           {current.isLive ? null : (
             <>
-              {/* The heart sits up here with share: both act on the rendition as
-                  a whole, and down by the seek bar it crowded the times and
+              {/* The heart sits up here with the menu: both act on the rendition
+                  as a whole, and down by the seek bar it crowded the times and
                   the play button. */}
               <Pressable
                 onPress={() => favorites.toggle(current.id)}
@@ -311,14 +312,14 @@ export default function NowPlayingScreen() {
                   fill={favorites.has(current.id) ? colors.primary : 'transparent'}
                 />
               </Pressable>
-              {/* Share, as the web's player has: a link that opens on this line
-                  once you are a little way in. */}
+              {/* A row's ⋯, less what `inPlayer` leaves out of it. The whole shabad,
+                  for a Quick listen has only a line of it on. */}
               <Pressable
-                onPress={() => void shareRendition(current, position)}
-                accessibilityLabel="Share"
+                onPress={() => onMore(inFull(current))}
+                accessibilityLabel={`More for ${current.title}`}
                 className="size-11 items-center justify-center"
               >
-                <Share2 size={20} color={colors.foreground} />
+                <MoreHorizontal size={22} color={colors.foreground} />
               </Pressable>
             </>
           )}
@@ -541,8 +542,9 @@ export default function NowPlayingScreen() {
               ))}
             </View>
 
-            {/* Said once, at the foot, so nobody reads a static highlight as a bug. */}
-            {lines.length && !isAligned(current) ? (
+            {/* Said once, at the foot, so nobody reads a static highlight as a bug.
+                Undefined is not known yet, which is not the same as having none. */}
+            {lines.length && current.lineTimings !== undefined && !isAligned(current) ? (
               <Text className="pb-6 text-center text-xs text-muted-foreground">
                 This rendition has no line timings yet — the highlight is the tagged line.
               </Text>
@@ -641,6 +643,8 @@ export default function NowPlayingScreen() {
           onHide={() => updateLookup({ keysOpen: false })}
         />
       ) : null}
+
+      {sheet}
     </Screen>
   );
 }

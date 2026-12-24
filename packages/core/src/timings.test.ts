@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { highlightVerseId, isAligned, lineAt } from './timings';
+import { highlightVerseId, isAligned, lineAt, withTimings } from './timings';
 import type { LineTiming, Playable } from './types';
 
 /**
@@ -58,6 +58,28 @@ describe('highlightVerseId', () => {
   it('holds the tagged line for the rest of the archive', () => {
     expect(highlightVerseId(tagged, 15)).toBe(999);
     expect(highlightVerseId(tagged, 9999)).toBe(999);
+  });
+});
+
+describe('withTimings', () => {
+  const saved: Playable = { id: 'a', title: 'From the queue', url: 'u', shabadId: 5, startSec: 3 };
+  const row: Playable = { ...saved, title: 'From the row', startSec: 4, lineTimings: timings };
+
+  it('gives an item from the saved queue its timings, and nothing else of the row', () => {
+    expect(withTimings(saved, row)).toEqual({ ...saved, lineTimings: timings });
+    expect(withTimings(saved, { ...row, lineTimings: null }).lineTimings).toBeNull();
+  });
+
+  it('leaves alone what already has them, or is known to have none', () => {
+    const none = { ...saved, lineTimings: null };
+    expect(withTimings(none, row)).toBe(none);
+    expect(withTimings(aligned, { ...aligned, lineTimings: null })).toBe(aligned);
+  });
+
+  it('takes none from a row that is another shabad now, or that did not come', () => {
+    expect(withTimings(saved, { ...row, shabadId: 6 })).toBe(saved);
+    expect(withTimings(saved, null)).toBe(saved);
+    expect(withTimings(saved, undefined)).toBe(saved);
   });
 });
 

@@ -44,6 +44,8 @@ export function createNativeAudioDriver(
    */
   let player: AudioPlayer | null = null;
   let loadedUrl: string | null = null;
+  /** What that was loaded for, to load it again once it is on the phone. */
+  let loaded: { archiveUrl: string; nowPlaying?: NowPlaying } | null = null;
 
   /*
    * Where the loaded file begins on the recording's clock. Zero for the archive
@@ -163,41 +165,63 @@ export function createNativeAudioDriver(
     );
   }
 
+  /** One line of a shabad plays from the file the whole of it is kept in. */
+  function keptSlice(nowPlaying?: NowPlaying) {
+    return nowPlaying?.whole ?? nowPlaying?.segment;
+  }
+
+  function load(archiveUrl: string, recordingStartAt: number, nowPlaying?: NowPlaying) {
+    const id = ++loads;
+    setTimeout(() => settle(id), SETTLE_TIMEOUT_MS);
+
+    const kept = keptSlice(nowPlaying);
+    const local = localSource(archiveUrl, kept);
+    const url = local ?? archiveUrl;
+    clockOffset = local ? (kept?.start ?? 0) : 0;
+    const startAt = Math.max(0, recordingStartAt - clockOffset);
+
+    if (player && url === loadedUrl) {
+      // The next shabad is often in the same recording: seek, don't reload.
+      settling = { id, startAt, seeking: true, play: false };
+      void player.seekTo(startAt).finally(() => settle(id));
+    } else if (player) {
+      settling = { id, startAt, seeking: false, play: false };
+      // Paused first: on iOS, expo-audio resumes a source swapped in while
+      // the old one played, once it is ready, and no later pause cancels
+      // that. A station whose connection was given up on came on anyway.
+      // Whether it plays is `settle`'s call, through `settling.play`.
+      player.pause();
+      player.replace({ uri: url });
+    } else {
+      settling = { id, startAt, seeking: false, play: false };
+      player = create(url);
+    }
+    loadedUrl = url;
+    loaded = { archiveUrl, nowPlaying };
+
+    // Without this Android stops background playback after about three
+    // minutes. The metadata is what fills the lock screen and Control Center.
+    activate(nowPlaying);
+  }
+
+  /*
+   * Downloaded while it streamed. The player keeps to the source it was given, and once
+   * the connection has gone that one never sounds again: Play spun over a shabad that
+   * was on the phone. Asked only while the archive's file is loaded, because asking
+   * tells the downloads which of their files is in use.
+   */
+  function reloadIfDownloaded() {
+    if (settling || !player || !loaded || loadedUrl !== loaded.archiveUrl) return;
+    const { archiveUrl, nowPlaying } = loaded;
+    if (localSource(archiveUrl, keptSlice(nowPlaying))) {
+      load(archiveUrl, player.currentTime, nowPlaying);
+    }
+  }
+
   return {
-    load(archiveUrl, recordingStartAt, nowPlaying) {
-      const id = ++loads;
-      setTimeout(() => settle(id), SETTLE_TIMEOUT_MS);
-
-      // One line of a shabad plays from the file the whole of it is kept in.
-      const kept = nowPlaying?.whole ?? nowPlaying?.segment;
-      const local = localSource(archiveUrl, kept);
-      const url = local ?? archiveUrl;
-      clockOffset = local ? (kept?.start ?? 0) : 0;
-      const startAt = Math.max(0, recordingStartAt - clockOffset);
-
-      if (player && url === loadedUrl) {
-        // The next shabad is often in the same recording: seek, don't reload.
-        settling = { id, startAt, seeking: true, play: false };
-        void player.seekTo(startAt).finally(() => settle(id));
-      } else if (player) {
-        settling = { id, startAt, seeking: false, play: false };
-        // Paused first: on iOS, expo-audio resumes a source swapped in while
-        // the old one played, once it is ready, and no later pause cancels
-        // that. A station whose connection was given up on came on anyway.
-        // Whether it plays is `settle`'s call, through `settling.play`.
-        player.pause();
-        player.replace({ uri: url });
-      } else {
-        settling = { id, startAt, seeking: false, play: false };
-        player = create(url);
-      }
-      loadedUrl = url;
-
-      // Without this Android stops background playback after about three
-      // minutes. The metadata is what fills the lock screen and Control Center.
-      activate(nowPlaying);
-    },
+    load,
     play() {
+      reloadIfDownloaded();
       // Mid-load, play once the shabad is in place rather than from wherever
       // the swap left the file.
       if (settling) settling.play = true;
@@ -215,6 +239,7 @@ export function createNativeAudioDriver(
     // just as its playback service connected would have two being made at once, both
     // under the same id, which crashes the app.
     announce(nowPlaying) {
+      if (loaded) loaded.nowPlaying = nowPlaying;
       const { segment } = nowPlaying;
       if (segment?.start !== told?.start || segment?.end !== told?.end) {
         activate(nowPlaying);
