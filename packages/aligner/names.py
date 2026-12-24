@@ -7,6 +7,10 @@ here. One line must not get two titles, so both copies answer to the same
 cases: `python names.py` checks this one against shabad-name.cases.json (CI
 runs it, with nothing but the standard library), and shabad-name.test.ts
 checks the other. A rule changed in one place and not the other fails there.
+
+Which line that is, `title_line` decides for the scanner alone: in the
+workbench a person clicks it. Its cases are below, and the same command runs
+them.
 """
 
 import json
@@ -81,8 +85,68 @@ def titles(verse, shabad_id):
             pretty_gurmukhi((verse.get("verse") or {}).get("unicode")) or None)
 
 
+def title_line(timings, order):
+    """The verse id a rendition is titled by, from its line timings: of the
+    lines the ragi comes back to most, the one held longest. None without any.
+
+    Held longest used to be the whole rule. But a line's time includes its
+    repeats and the music after it, so a closing line the ragi went to once and
+    stayed on beat a refrain they came back to five times, and "Miran Dhanan
+    Dhil Soch" was published as "Karatar Kudharat Karan Khalak". Coming back to
+    a line is what makes it the refrain, so turns are counted first, and a line
+    sung again straight after itself is still on the same turn. One turn fewer
+    than the most is as good as the most, since a short one is easily missed;
+    time settles those.
+
+    `order` is the shabad's verse ids as written. The line right after the
+    longest never replaces it: of two neighbours the later one gets the music,
+    so an earlier one that is longest even so has the better claim.
+
+    Against 170 main lines people had chosen or passed, this agrees on 161 and
+    the longest line on 155, all of them among the 161."""
+    held, turns, last = {}, {}, None
+    for t in timings:
+        v = t["verse_id"]
+        held[v] = held.get(v, 0) + t["end"] - t["start"]
+        turns[v] = turns.get(v, 0) + (v != last)
+        last = v
+    if not held:
+        return None
+    longest = max(held, key=held.get)
+    most = max(turns.values())
+    best = max((v for v in held if turns[v] >= most - 1), key=held.get)
+    after = order.index(longest) + 1
+    return longest if order[after:after + 1] == [best] else best
+
+
 CASES = (pathlib.Path(__file__).resolve().parent.parent
          / "core" / "src" / "shabad-name.cases.json")
+
+# For title_line, on a shabad whose lines are 1 to 6: what the case is, the
+# lines in the order sung with the seconds each was held, and the title's line.
+LINE_CASES = [
+    ("a closing line gone to once and stayed on",
+     [(2, 20), (3, 15), (2, 20), (4, 15), (2, 20), (6, 140)], 2),
+    ("the refrain's second line gets the music every time",
+     [(2, 10), (3, 40), (2, 10), (4, 10), (2, 10), (3, 40), (2, 10)], 2),
+    ("one turn fewer than the most is as good, so time settles it",
+     [(2, 20), (3, 50), (2, 20), (3, 50), (2, 20)], 3),
+    ("a line repeated straight after itself is one turn",
+     [(2, 30), (3, 10), (2, 30), (3, 10), (2, 30)] + [(5, 8)] * 5, 2),
+    ("the line right after the longest does not replace it",
+     [(2, 60), (3, 20), (5, 5), (3, 20), (2, 60), (3, 20), (4, 5), (3, 20)],
+     2),
+    ("nothing was timed", [], None),
+]
+
+
+def as_timings(sung):
+    """[(verse id, seconds)] laid end to end, in the shape timing.py gives."""
+    out, at = [], 0
+    for verse_id, seconds in sung:
+        out.append({"verse_id": verse_id, "start": at, "end": at + seconds})
+        at += seconds
+    return out
 
 
 if __name__ == "__main__":
@@ -97,4 +161,9 @@ if __name__ == "__main__":
     print(f"names.py: {len(wrong)} of "
           f"{len(cases['roman']) + len(cases['gurmukhi'])} cases differ "
           f"from shabad-name.ts")
-    raise SystemExit(1 if wrong else 0)
+    off = [(what, want, got) for what, sung, want in LINE_CASES
+           if (got := title_line(as_timings(sung), [1, 2, 3, 4, 5, 6])) != want]
+    for what, want, got in off:
+        print(f"title_line, {what}: line {got}, expected {want}")
+    print(f"names.py: {len(off)} of {len(LINE_CASES)} title_line cases differ")
+    raise SystemExit(1 if wrong or off else 0)

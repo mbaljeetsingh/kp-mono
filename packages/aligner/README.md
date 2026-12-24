@@ -119,11 +119,12 @@ bucket) and reads everything off that one transcript:
    the region is a pointer), its timings are the draft's `line_timings`.
 
 Drafts are renditions with `status = 'shabad_linked'`, `source = 'scan'`,
-lyrics timed, titled in roman and Gurmukhi from the line sung longest
-(`names.py`, as the workbench titles one), owned by whoever requested
-the scan, and a `scan_verdict` saying whether it cleared every auto-publish gate
-(`AUTO_*` in `scan_track.py`). Invisible to the player until a human reviews the
-edges and publishes — no night's wait for lyrics after.
+lyrics timed, titled in roman and Gurmukhi from the line the ragi keeps coming
+back to (`title_line` in `names.py`, spelled as the workbench spells one),
+owned by whoever requested the scan, and a `scan_verdict` saying whether it
+cleared every auto-publish gate (`AUTO_*` in `scan_track.py`). Invisible to the
+player until a human reviews the edges and publishes — no night's wait for
+lyrics after.
 
 With `AUTO_PUBLISH=1`, which `scan.yml` sets and `pnpm pipeline` does not, a draft
 that cleared them publishes itself, unless it lies over more than 5 s of anything
@@ -227,7 +228,8 @@ ASR environment (`uv`), and safe to run again.
 
 The naming itself lives in `names.py`, a copy of
 `packages/core/src/shabad-name.ts`; `python names.py` checks the two against
-the cases they share (`shabad-name.cases.json`), and CI runs it.
+the cases they share (`shabad-name.cases.json`), then the scan's choice of line
+(`title_line`) against its own, and CI runs it.
 
 ## Measure the scan against published tags
 
