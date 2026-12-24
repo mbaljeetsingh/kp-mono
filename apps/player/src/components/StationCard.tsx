@@ -26,17 +26,27 @@ export function StationCard({ station, featured }: { station: Station; featured?
       type="button"
       onClick={() => (isCurrent ? playerActions.toggle() : playerActions.play(playable))}
       className={cn(
-        'flex items-center gap-3 rounded-xl border border-border px-3 py-3 text-left hover:bg-accent/50',
-        featured && 'bg-accent/30',
-        isCurrent && 'border-primary/50 bg-accent/60'
+        'flex items-center gap-3 rounded-xl border px-3 py-3 text-left',
+        // The radio card, as on Home. Selected, it says so with its badge.
+        featured
+          ? 'border-transparent bg-live-card text-live-card-foreground hover:brightness-110'
+          : 'border-border hover:bg-accent/50',
+        isCurrent && !featured && 'border-primary/50 bg-accent/60'
       )}
     >
-      <Radio className={cn('size-4 shrink-0', isCurrent && 'text-primary')} />
+      <Radio className={cn('size-4 shrink-0', isCurrent && !featured && 'text-primary')} />
 
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm">{station.name}</span>
         {station.place ? (
-          <span className="block truncate text-xs text-muted-foreground">{station.place}</span>
+          <span
+            className={cn(
+              'block truncate text-xs',
+              featured ? 'text-live-card-foreground/80' : 'text-muted-foreground'
+            )}
+          >
+            {station.place}
+          </span>
         ) : null}
       </span>
 
@@ -45,9 +55,16 @@ export function StationCard({ station, featured }: { station: Station; featured?
           deliberately stopped, which left cards reading Connecting for as long
           as they stayed selected. */}
       {isStarting ? (
-        <span className="shrink-0 text-xs text-muted-foreground">Connecting…</span>
+        <span
+          className={cn(
+            'shrink-0 text-xs',
+            featured ? 'text-live-card-foreground/80' : 'text-muted-foreground'
+          )}
+        >
+          Connecting…
+        </span>
       ) : isCurrent && playing ? (
-        <LiveBadge />
+        <LiveBadge onLiveCard={featured} />
       ) : null}
     </button>
   );

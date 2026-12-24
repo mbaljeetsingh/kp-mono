@@ -29,16 +29,17 @@ export function LiveCard() {
       type="button"
       onClick={press}
       aria-label={`${playing ? 'Pause' : 'Play'} ${DEFAULT_STATION.name}, live`}
-      className="flex w-full items-center gap-3 rounded-xl bg-card py-2 pr-3 pl-2 text-left hover:bg-accent/50"
+      className="flex h-full w-full items-center gap-3 rounded-xl bg-live-card py-2 pr-3 pl-2 text-left text-live-card-foreground hover:brightness-110"
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft">
-        <Radio className="size-5 text-primary" />
+      {/* Gives way to the name where the column is narrow: it read "Sri Harimandir …". */}
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/15 @2xl:@max-[50rem]:hidden">
+        <Radio className="size-5" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <LiveBadge />
+        <LiveBadge onLiveCard />
         <span className="truncate text-base leading-5 font-semibold">{DEFAULT_STATION.name}</span>
       </span>
-      <PlayCircle playing={playing} />
+      <PlayCircle onLiveCard playing={playing} />
     </button>
   );
 }

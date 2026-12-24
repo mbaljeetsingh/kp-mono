@@ -54,13 +54,11 @@ export function playableTile(item: Titled & Pick<Playable, 'shabadId'>): Playabl
 /**
  * How big a shabad's line is set on its cover, as a share of the cover's width.
  *
- * Measured over every published title: four lines of the larger size hold up to
- * 43 letters, and the smaller holds the longest there is. Two sizes and not the
- * best fit for each, which gave a shelf as many sizes as it had covers.
+ * Measured over every published title: two rows hold most of them, and four the
+ * longest there is, in under two thirds of the cover. One size for all, or a
+ * shelf has as many sizes as it has covers.
  */
-export function coverTextSize(line: string): number {
-  return line.length <= 43 ? 0.135 : 0.11;
-}
+export const COVER_TEXT_SIZE = 0.105;
 
-/** The same on Quick listen's card, which every line in the archive fits at this. */
-export const LINE_CARD_TEXT_SIZE = 0.1;
+/** The same on Quick listen's card: four rows at most, of every line in the archive. */
+export const LINE_CARD_TEXT_SIZE = 0.095;

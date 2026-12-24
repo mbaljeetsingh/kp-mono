@@ -72,7 +72,7 @@ export function LockScreenArtwork() {
           fill="rgba(255,255,255,0.9)"
           fontSize={initialsSize(SIZE, tile.gurmukhi)}
           // As ArtTile: each Gurbani weight is registered as its own family.
-          fontFamily={tile.gurmukhi ? 'NotoSerifGurmukhi-Regular' : undefined}
+          fontFamily={tile.gurmukhi ? 'MuktaMahee-SemiBold' : undefined}
           fontWeight={tile.gurmukhi ? undefined : '600'}
         >
           {tile.initials}

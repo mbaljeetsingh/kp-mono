@@ -100,7 +100,7 @@ export function ArtTile({
               // Each Gurbani weight is registered as its own family:
               // asking it for 600 would fall back to the system font.
               ...(gurmukhi
-                ? { fontFamily: 'NotoSerifGurmukhi-Regular' }
+                ? { fontFamily: 'MuktaMahee-SemiBold' }
                 : { fontWeight: '600' as const }),
             }}
           >

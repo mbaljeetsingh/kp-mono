@@ -28,7 +28,7 @@ export function ShelfHeader({
           accessibilityRole="header"
           // Two for a shelf named after a ragi: the end of the name is the part to read.
           numberOfLines={2}
-          className="font-display text-[22px] leading-[28px] text-foreground"
+          className="font-display text-[22px] leading-[30px] text-foreground"
         >
           {title}
         </Text>

@@ -1,6 +1,6 @@
 import { expect, it } from 'vite-plus/test';
 
-import { coverTextSize, playableTile } from './tile';
+import { playableTile } from './tile';
 
 const linked = {
   title: 'Jag Jivan Aisa Supane Jaisa',
@@ -24,9 +24,4 @@ it('falls back to the roman title where there is no Gurmukhi', () => {
     gurmukhi: false,
   });
   expect(playableTile({ title: 'Old queue' }).initials).toBe('OQ');
-});
-
-it('sets a long line smaller on its cover, and every short one alike', () => {
-  expect(coverTextSize('ਅ')).toBe(coverTextSize('ਅ'.repeat(43)));
-  expect(coverTextSize('ਅ'.repeat(44))).toBeLessThan(coverTextSize('ਅ'));
 });

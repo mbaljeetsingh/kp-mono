@@ -9,6 +9,7 @@ export function PlayCircle({
   playing,
   pending,
   quiet,
+  onLiveCard,
   size = 38,
 }: {
   playing: boolean;
@@ -16,16 +17,22 @@ export function PlayCircle({
   pending?: boolean;
   /** On a card whose words matter more than its button. */
   quiet?: boolean;
+  /** On the radio card, whose fill is as strong as the button's: the card's two colours, swapped. */
+  onLiveCard?: boolean;
   size?: number;
 }) {
   const colors = useColors();
-  const color = quiet ? colors.primary : colors.primaryForeground;
+  const color = onLiveCard ? colors.liveCard : quiet ? colors.primary : colors.primaryForeground;
   const Icon = playing ? Pause : Play;
   return (
     <View
       className={cn(
         'items-center justify-center rounded-full',
-        quiet ? 'border border-border bg-background' : 'bg-primary'
+        onLiveCard
+          ? 'bg-live-card-foreground'
+          : quiet
+            ? 'border border-border bg-background'
+            : 'bg-primary'
       )}
       style={{ width: size, height: size }}
     >

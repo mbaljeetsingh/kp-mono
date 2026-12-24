@@ -1,10 +1,10 @@
 /**
- * A shabad as a cover: its line, large, on the shabad's own colour.
+ * A shabad as a cover: its line, on the shabad's own colour.
  *
  * The archive has no cover art, and the line is better than any: it is what a
  * shabad is known by. The ragi comes second, under it.
  */
-import { artworkFor, coverTextSize, playableTile, type Playable } from '@kp/core';
+import { artworkFor, COVER_TEXT_SIZE, playableTile, type Playable } from '@kp/core';
 import { CarouselItem } from '@kp/ui/carousel';
 import { Pause, Play } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -48,7 +48,7 @@ function Cover({
           <span
             lang={item.titleGurmukhi ? 'pa' : undefined}
             className="relative font-gurbani leading-normal font-semibold text-balance text-white"
-            style={{ fontSize: `${coverTextSize(line) * 100}cqw` }}
+            style={{ fontSize: `${COVER_TEXT_SIZE * 100}cqw` }}
           >
             {line}
           </span>

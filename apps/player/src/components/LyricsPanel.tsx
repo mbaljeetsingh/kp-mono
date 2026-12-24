@@ -21,9 +21,9 @@ import { useSearchScript } from '~/lib/search-script';
 import { cn } from '~/lib/utils';
 
 const LINE_SIZE: Record<ReadAlongTextSize, string> = {
-  small: 'text-base leading-7',
-  medium: 'text-lg leading-8',
-  large: 'text-2xl leading-10',
+  small: 'text-[17px] leading-7',
+  medium: 'text-[19px] leading-8',
+  large: 'text-[26px] leading-10',
 };
 
 /**
@@ -213,7 +213,7 @@ export function LyricsPanel({ className }: { className?: string }) {
               {options.transliteration && line.transliteration?.english ? (
                 <span
                   className={cn(
-                    'mt-0.5 block font-sans text-xs italic',
+                    'mt-0.5 block font-sans text-xs font-normal italic',
                     isLit ? 'text-muted-foreground' : 'text-verse-translation'
                   )}
                 >
@@ -223,7 +223,7 @@ export function LyricsPanel({ className }: { className?: string }) {
               {line.translation?.en?.bdb ? (
                 <span
                   className={cn(
-                    'mt-0.5 block font-sans text-xs',
+                    'mt-0.5 block font-sans text-xs font-normal',
                     // verse-translation is 3.8:1 on the lit line's blue.
                     isLit ? 'text-muted-foreground' : 'text-verse-translation'
                   )}

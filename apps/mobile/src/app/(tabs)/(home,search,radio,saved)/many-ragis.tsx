@@ -32,7 +32,7 @@ export default function ManyRagisScreen() {
             <View className="gap-1">
               <Text
                 accessibilityRole="header"
-                className="font-display text-[28px] leading-8 text-foreground"
+                className="font-display text-[28px] leading-[38px] text-foreground"
               >
                 {HOME_COPY.many.title}
               </Text>

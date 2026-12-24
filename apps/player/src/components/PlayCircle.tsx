@@ -7,6 +7,7 @@ export function PlayCircle({
   playing,
   pending,
   quiet,
+  onLiveCard,
   className,
 }: {
   playing: boolean;
@@ -14,6 +15,8 @@ export function PlayCircle({
   pending?: boolean;
   /** On a card whose words matter more than its button. */
   quiet?: boolean;
+  /** On the radio card, whose fill is as strong as the button's: the card's two colours, swapped. */
+  onLiveCard?: boolean;
   className?: string;
 }) {
   const Icon = playing ? Pause : Play;
@@ -22,9 +25,11 @@ export function PlayCircle({
       aria-hidden
       className={cn(
         'flex size-[38px] shrink-0 items-center justify-center rounded-full',
-        quiet
-          ? 'border border-border bg-background text-primary'
-          : 'bg-primary text-primary-foreground',
+        onLiveCard
+          ? 'bg-live-card-foreground text-live-card'
+          : quiet
+            ? 'border border-border bg-background text-primary'
+            : 'bg-primary text-primary-foreground',
         className
       )}
     >

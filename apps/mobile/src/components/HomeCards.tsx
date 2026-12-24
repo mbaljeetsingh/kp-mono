@@ -38,26 +38,26 @@ export function LiveCard() {
       onPress={live.onPress}
       accessibilityRole="button"
       accessibilityLabel={`${live.onAir ? 'Pause' : 'Play'} ${DEFAULT_STATION.name}, live`}
-      className="flex-row items-center gap-3 rounded-xl bg-card py-2 pl-2 pr-3 active:bg-accent"
+      className="flex-row items-center gap-3 rounded-xl bg-live-card py-2 pl-2 pr-3 active:opacity-90"
     >
-      <View className="size-[40px] items-center justify-center rounded-lg bg-primary-soft">
-        <Radio size={20} color={colors.primary} />
+      <View className="size-[40px] items-center justify-center rounded-lg bg-white/15">
+        <Radio size={20} color={colors.liveCardForeground} />
       </View>
       <View className="min-w-0 flex-1">
         <View className="flex-row items-center gap-1.5">
-          <View className="size-1.5 rounded-full bg-live" />
-          <Text className="text-[11px] font-semibold uppercase leading-4 tracking-[0.08em] text-live">
+          <View className="size-1.5 rounded-full bg-live-card-mark" />
+          <Text className="text-[11px] font-semibold uppercase leading-4 tracking-[0.08em] text-live-card-foreground">
             Live
           </Text>
         </View>
         <Text
           numberOfLines={1}
-          className="text-[16px] font-semibold leading-[20px] text-foreground"
+          className="text-[16px] font-semibold leading-[20px] text-live-card-foreground"
         >
           {DEFAULT_STATION.name}
         </Text>
       </View>
-      <PlayCircle playing={live.onAir} pending={live.connecting} />
+      <PlayCircle onLiveCard playing={live.onAir} pending={live.connecting} />
     </Pressable>
   );
 }

@@ -1,11 +1,11 @@
 /**
- * A shabad as a cover: its line, large, on the shabad's own colour — as the web's
+ * A shabad as a cover: its line, on the shabad's own colour — as the web's
  * (apps/player/src/components/Cover.tsx).
  *
  * The archive has no cover art, and the line is better than any: it is what a
  * shabad is known by. The ragi comes second, under it.
  */
-import { coverTextSize, type Playable } from '@kp/core';
+import { COVER_TEXT_SIZE, type Playable } from '@kp/core';
 import type { Href } from 'expo-router';
 import { Pause, Play } from 'lucide-react-native';
 import { ScrollView, Text, View } from 'react-native';
@@ -19,6 +19,7 @@ import { artistPhotoUrl } from '~/lib/supabase';
 import { cn } from '~/lib/utils';
 
 const SIZE = 148;
+const TEXT_SIZE = SIZE * COVER_TEXT_SIZE;
 
 function Cover({
   item,
@@ -33,7 +34,6 @@ function Cover({
 }) {
   const line = item.titleGurmukhi ?? item.title;
   const ragi = item.subtitle ?? item.artist ?? '';
-  const fontSize = SIZE * coverTextSize(line);
   const Icon = playing ? Pause : Play;
 
   return (
@@ -48,11 +48,11 @@ function Cover({
         style={{ width: SIZE, height: SIZE }}
       >
         <ShabadBackdrop item={item} />
-        {/* Not scaled with the phone's text: it is drawn to fill the cover. */}
+        {/* Not scaled with the phone's text: it is drawn to fit the cover. */}
         <Text
           allowFontScaling={false}
           className="font-gurbani-semibold text-white"
-          style={{ fontSize, lineHeight: fontSize * 1.5 }}
+          style={{ fontSize: TEXT_SIZE, lineHeight: TEXT_SIZE * 1.5 }}
         >
           {line}
         </Text>

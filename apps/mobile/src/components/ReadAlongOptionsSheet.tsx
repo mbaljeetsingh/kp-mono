@@ -57,7 +57,7 @@ export function ReadAlongOptionsSheet({
           {/* Stops a tap inside the sheet from dismissing it. */}
           <Pressable className="rounded-t-2xl bg-popover pb-8 pt-2" onPress={() => {}}>
             <View className="flex-row items-center justify-between px-4 pb-2">
-              <Text className="font-display-medium text-lg text-foreground">Read along</Text>
+              <Text className="font-display text-lg text-foreground">Read along</Text>
               <Pressable
                 onPress={() => setOpen(false)}
                 accessibilityLabel="Close"

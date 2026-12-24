@@ -28,26 +28,26 @@
 }
 
 /*
- * Newsreader for titles, Noto Serif Gurmukhi for Gurbani — the same two
- * families the web loads from Google Fonts. Here they come from the
- * @expo-google-fonts packages and are registered in the root layout under
+ * Mukta Mahee for titles and for Gurbani — the family the web loads from Google
+ * Fonts (packages/tokens/theme.css says why). Here it comes from the
+ * @expo-google-fonts package and is registered in the root layout under
  * these names, one family per weight, because that is the one form both iOS
  * and Android resolve identically. So: never stack `font-semibold` on top of
  * these — the weight is already in the family, and asking for a bolder face
  * of a single-weight family falls back to the system font.
+ *
+ * And give it room: over half its size is kept for what hangs below the line,
+ * and iOS takes what a short line height lacks off the top. A title needs a line
+ * 1.35 times its size and Gurbani 1.45, or the tops of the letters are cut.
  */
 @utility font-display {
-  font-family: 'Newsreader-SemiBold';
-}
-
-@utility font-display-medium {
-  font-family: 'Newsreader-Medium';
+  font-family: 'MuktaMahee-SemiBold';
 }
 
 @utility font-gurbani {
-  font-family: 'NotoSerifGurmukhi-Regular';
+  font-family: 'MuktaMahee-Regular';
 }
 
 @utility font-gurbani-semibold {
-  font-family: 'NotoSerifGurmukhi-SemiBold';
+  font-family: 'MuktaMahee-SemiBold';
 }

@@ -85,8 +85,8 @@ function DayPartTile({ part, width }: { part: DayPart; width: number }) {
           numberOfLines={1}
           className={
             first
-              ? 'font-display text-[23px] leading-[30px] text-white'
-              : 'font-display text-[19px] leading-[24px] text-white'
+              ? 'font-display text-[23px] leading-[32px] text-white'
+              : 'font-display text-[19px] leading-[26px] text-white'
           }
         >
           {part.name}

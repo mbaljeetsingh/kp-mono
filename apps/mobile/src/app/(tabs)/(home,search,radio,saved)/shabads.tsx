@@ -51,7 +51,9 @@ export default function AllShabadsScreen() {
               <ChevronLeft size={16} color={colors.mutedForeground} />
               <Text className="text-sm text-muted-foreground">Home</Text>
             </Pressable>
-            <Text className="font-display text-[28px] leading-8 text-foreground">All shabads</Text>
+            <Text className="font-display text-[28px] leading-[38px] text-foreground">
+              All shabads
+            </Text>
             <View accessibilityRole="tablist" className="flex-row gap-1">
               {SORTS.map((s) => (
                 <Pressable

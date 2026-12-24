@@ -55,7 +55,7 @@ export default function TimeScreen() {
               </Text>
               <Text
                 accessibilityRole="header"
-                className="font-display text-[26px] leading-[30px] text-white"
+                className="font-display text-[26px] leading-[36px] text-white"
               >
                 {part.name}
               </Text>

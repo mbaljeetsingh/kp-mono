@@ -134,7 +134,7 @@ export function TrustLadder() {
       </PopoverTrigger>
       <PopoverContent side="right" align="end" sideOffset={12}>
         <PopoverHeader>
-          <PopoverTitle className="font-display text-base">Trust ladder</PopoverTitle>
+          <PopoverTitle className="font-display text-base font-semibold">Trust ladder</PopoverTitle>
           <PopoverDescription>
             At {TRUSTED_AT} published segments and approved fixes, your own work publishes without
             review.

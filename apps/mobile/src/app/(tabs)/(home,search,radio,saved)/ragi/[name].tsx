@@ -37,7 +37,7 @@ export default function RagiScreen() {
               <ChevronLeft size={16} color={colors.mutedForeground} />
               <Text className="text-sm text-muted-foreground">Back</Text>
             </Pressable>
-            <Text className="font-display text-[28px] leading-8 text-foreground">{name}</Text>
+            <Text className="font-display text-[28px] leading-[38px] text-foreground">{name}</Text>
           </View>
         }
         renderItem={({ item, index }) => (

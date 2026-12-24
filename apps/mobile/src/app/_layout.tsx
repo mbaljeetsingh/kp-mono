@@ -1,10 +1,8 @@
 import '../global.css';
 
-import { Newsreader_500Medium, Newsreader_600SemiBold } from '@expo-google-fonts/newsreader';
-import {
-  NotoSerifGurmukhi_400Regular,
-  NotoSerifGurmukhi_600SemiBold,
-} from '@expo-google-fonts/noto-serif-gurmukhi';
+// By weight: the package's index would bundle all seven.
+import { MuktaMahee_400Regular } from '@expo-google-fonts/mukta-mahee/400Regular';
+import { MuktaMahee_600SemiBold } from '@expo-google-fonts/mukta-mahee/600SemiBold';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
@@ -48,10 +46,8 @@ const FONTS = {
   // Android looks a linked font up by its file name, not the name inside it, so
   // `font-gurmukhi` fell back to Latin there: the keys showed `a` instead of ੳ.
   GurbaniLipi: gurbaniLipi,
-  'Newsreader-Medium': Newsreader_500Medium,
-  'Newsreader-SemiBold': Newsreader_600SemiBold,
-  'NotoSerifGurmukhi-Regular': NotoSerifGurmukhi_400Regular,
-  'NotoSerifGurmukhi-SemiBold': NotoSerifGurmukhi_600SemiBold,
+  'MuktaMahee-Regular': MuktaMahee_400Regular,
+  'MuktaMahee-SemiBold': MuktaMahee_600SemiBold,
 };
 
 /*

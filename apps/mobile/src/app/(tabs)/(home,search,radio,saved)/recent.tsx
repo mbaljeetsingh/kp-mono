@@ -45,7 +45,7 @@ export default function RecentScreen() {
               <ChevronLeft size={16} color={colors.mutedForeground} />
               <Text className="text-sm text-muted-foreground">Home</Text>
             </Pressable>
-            <Text className="font-display text-[28px] leading-8 text-foreground">
+            <Text className="font-display text-[28px] leading-[38px] text-foreground">
               Recently played
             </Text>
             <Text className="text-sm text-muted-foreground">

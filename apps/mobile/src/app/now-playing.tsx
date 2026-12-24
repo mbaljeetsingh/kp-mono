@@ -329,8 +329,8 @@ export default function NowPlayingScreen() {
         <PlayableArt item={current} size={112} rounded={16} />
         <View className="min-w-0 flex-1 gap-1.5">
           {/* The line in Gurmukhi, and in English under it, as a list's rows have it.
-              Not Newsreader's leading: Noto Serif Gurmukhi's sihari and bihari rise
-              above it, and had their tops clipped. */}
+              With more leading than the English: a sihari and a bihari rise above
+              the letters, and had their tops clipped. */}
           {current.titleGurmukhi ? (
             <View>
               <Text
@@ -345,7 +345,10 @@ export default function NowPlayingScreen() {
               </Text>
             </View>
           ) : (
-            <Text numberOfLines={2} className="font-display text-2xl leading-7 text-foreground">
+            <Text
+              numberOfLines={2}
+              className="font-display text-2xl leading-[30px] text-foreground"
+            >
               {current.title}
             </Text>
           )}
