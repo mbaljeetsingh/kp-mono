@@ -22,6 +22,12 @@ interface Props {
   src?: string | null;
   className?: string;
   rounded?: 'md' | 'lg' | 'full';
+  /**
+   * Play is laid over the tile: while the `group` it sits in is pointed at, or always,
+   * for the one playing. The letters go as it comes up; showing through it they read as a
+   * mistake rather than a hover state.
+   */
+  underPlay?: 'hover' | 'always';
 }
 
 export function ArtTile({
@@ -32,6 +38,7 @@ export function ArtTile({
   src,
   className,
   rounded = 'md',
+  underPlay,
 }: Props) {
   const art = artworkFor(seed ?? name);
   const initials = given ?? (seed === undefined ? art.initials : artworkFor(name).initials);
@@ -75,7 +82,11 @@ export function ArtTile({
             // Letter-spacing pulls a Gurmukhi headline apart; the roman keeps it.
             // The Gurmukhi is larger because its letters hang from a line, and
             // fill less of their size than capitals do.
-            gurmukhi ? 'font-gurbani text-[0.9em]' : 'text-[0.7em] tracking-wide'
+            gurmukhi ? 'font-gurbani text-[0.9em]' : 'text-[0.7em] tracking-wide',
+            // The button over a row's tile comes up for the keyboard as well.
+            underPlay &&
+              'transition-opacity group-hover:opacity-0 group-has-focus-visible/art:opacity-0',
+            underPlay === 'always' && 'opacity-0'
           )}
         >
           {initials}
@@ -86,6 +97,21 @@ export function ArtTile({
 }
 
 /** A shabad's tile, by @kp/core's `playableTile` — the same tile the phone draws. */
-export function PlayableArt({ item, className }: { item: Playable; className?: string }) {
-  return <ArtTile name={item.title} {...playableTile(item)} className={className} />;
+export function PlayableArt({
+  item,
+  className,
+  underPlay,
+}: {
+  item: Playable;
+  className?: string;
+  underPlay?: Props['underPlay'];
+}) {
+  return (
+    <ArtTile
+      name={item.title}
+      {...playableTile(item)}
+      className={className}
+      underPlay={underPlay}
+    />
+  );
 }

@@ -21,8 +21,8 @@ import { PlayerControls } from '~/components/PlayerControls';
 import { QueueList } from '~/components/QueueList';
 import { ReadAlongOptionsMenu } from '~/components/ReadAlongOptionsMenu';
 import { SeekBar } from '~/components/SeekBar';
+import { ShabadMenu } from '~/components/ShabadMenu';
 import { ShabadTitle } from '~/components/ShabadTitle';
-import { ShareButton } from '~/components/ShareButton';
 import { usePlayer } from '~/lib/player';
 
 /**
@@ -64,7 +64,7 @@ function Body({
                 params={{ name: current.artist }}
                 onClick={onClose}
                 // Block, or truncate does nothing — a link is inline, and a
-                // long ragi line ran on under the share button. w-fit keeps the
+                // long ragi line ran on under the menu. w-fit keeps the
                 // link as wide as its text; max-w-full caps that at the
                 // column, without which w-fit undoes the truncate.
                 className="block w-fit max-w-full truncate text-sm text-muted-foreground hover:text-foreground"
@@ -78,9 +78,17 @@ function Body({
           </div>
           {/* Up here with the title, not mirroring the heart down in the
               transport: the right-hand end of that row is repeat's, and on a
-              320px phone a button pinned there sat on top of it. Sharing is
-              done once, not while listening, so the reach costs little. */}
-          {current.isLive ? null : <ShareButton item={current} className="size-10 shrink-0" />}
+              320px phone a button pinned there sat on top of it. Sharing and
+              filing are done once, not while listening, so the reach costs
+              little. A broadcast is neither shared nor filed. */}
+          {current.isLive ? null : (
+            <ShabadMenu
+              item={current}
+              name={current.title}
+              inPlayer
+              className="size-10 shrink-0 rounded-full"
+            />
+          )}
         </div>
       ) : null}
 
