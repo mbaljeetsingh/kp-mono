@@ -34,7 +34,7 @@ export type HomeSection = (typeof HOME_SECTIONS)[number];
 export const HOME_COPY = {
   // A narrow phone has room for the site's name alone.
   hukamnama: { title: 'Today’s Hukamnama', read: 'Read on', site: 'hukamnama.app' },
-  play: { title: 'Play something', note: 'Any shabad, any ragi' },
+  play: { title: 'Play any shabad', note: 'Sung by any ragi' },
   quick: {
     title: 'Quick listen',
     note: 'Ten lines, ten ragis',

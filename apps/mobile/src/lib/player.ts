@@ -4,14 +4,16 @@
  * Selectors are not optional: the driver reports position ten times a second,
  * so any component reading the whole store re-renders at 10Hz forever.
  */
+import { registerPlay } from '@kp/api';
 import { playableTile, type Playable } from '@kp/core';
-import { createPlayerStore, type PlayerState } from '@kp/playback';
+import { countListens, createPlayerStore, type PlayerState } from '@kp/playback';
 import { useStore } from 'zustand';
 
 import { createNativeAudioDriver } from './audio-driver';
 import { isDownloaded, localSource } from './downloads';
 import { isOnline } from './network';
 import { storage } from './storage';
+import { supabase } from './supabase';
 import { tileArtworkUrl } from './lock-screen-art';
 
 export const playerStore = createPlayerStore({
@@ -36,6 +38,12 @@ playerStore.getState().attach(
 // module carries anything AsyncStorage held across before answering a read, so
 // there is no ordering to arrange here.
 void playerStore.getState().hydrate();
+
+// Best effort, as on the web: a lost count is not worth an error in front of a
+// listener, and a download played with no connection goes uncounted.
+countListens(playerStore, (id) => {
+  registerPlay(supabase, id).catch(() => {});
+});
 
 export function usePlayer<T>(selector: (state: PlayerState) => T): T {
   return useStore(playerStore, selector);

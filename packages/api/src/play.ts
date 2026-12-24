@@ -1,5 +1,5 @@
 /**
- * Buttons that have to fetch what they play: "Play something", and a card that
+ * Buttons that have to fetch what they play: "Play any shabad", and a card that
  * plays one shabad by every ragi who has sung it.
  */
 import { SHUFFLE_SIZE, type Playable } from '@kp/core';
@@ -45,10 +45,10 @@ function usePlayFetched(
 }
 
 /** Random shabads from the first, whatever is playing now. */
-export function usePlaySomething(client: KpClient, store: PlayStore, onError?: () => void) {
+export function usePlayAnyShabad(client: KpClient, store: PlayStore, onError?: () => void) {
   return usePlayFetched(
     store,
-    ['play-something'],
+    ['play-any-shabad'],
     () => randomShabads(client, SHUFFLE_SIZE),
     onError
   );

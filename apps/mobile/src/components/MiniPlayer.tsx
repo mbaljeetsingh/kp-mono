@@ -154,7 +154,7 @@ function IdleMiniPlayer() {
               ? 'You are offline'
               : failed
                 ? 'Could not shuffle. Try again.'
-                : 'Select something to play'}
+                : 'Choose a shabad to play'}
           </Text>
         </View>
         {/* Offline it could only wait, so it is not offered. */}

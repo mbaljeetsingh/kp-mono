@@ -25,7 +25,7 @@ import { useColors } from '~/lib/theme';
 function confirmDeleteAccount() {
   Alert.alert(
     'Delete your account?',
-    'Your favorites and playlists are deleted with it. Shabads you tagged stay in the archive without your name. This cannot be undone.',
+    'Your favorites, playlists and recently played are deleted with it. Shabads you tagged stay in the archive without your name. This cannot be undone.',
     [
       { text: 'Cancel', style: 'cancel' },
       {

@@ -136,7 +136,9 @@ rules for when one is worth showing sit beside them (`home.ts`). Each app maps a
 section to its own component, so a new shelf that only one app knows about fails
 that app's typecheck rather than letting the two drift. Popular is not on it:
 the most played shabad had 21 plays when this was decided (December 2026), so
-the shelf ranked very little. It is still a sort under "See all".
+the shelf ranked very little. It is still a sort under "See all". Only the web
+had been counting until then. Both apps count now, by one rule: thirty seconds of
+a shabad heard (`listen.ts` in `@kp/core`).
 
 **"New" is when it went live.** `renditions.published_at` is stamped by a trigger
 the first time a row is published and never again. `created_at` is when it was

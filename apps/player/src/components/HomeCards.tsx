@@ -1,5 +1,5 @@
 /** The cards at the top of Home: what is live, today's Hukamnama, and two ways in. */
-import { useHukamnama, usePlaySomething } from '@kp/api';
+import { useHukamnama, usePlayAnyShabad } from '@kp/api';
 import { DEFAULT_STATION, HOME_COPY, HUKAMNAMA_URL, stationPlayable } from '@kp/core';
 import {
   ArrowUpRight,
@@ -111,7 +111,7 @@ function Hukamnama({ shabad, source }: NonNullable<ReturnType<typeof useHukamnam
 
 /** For somebody with nothing in mind. */
 export function StartTiles() {
-  const something = usePlaySomething(supabase, playerStore, () =>
+  const anyShabad = usePlayAnyShabad(supabase, playerStore, () =>
     toast.error('Could not pick a shabad. Try again.')
   );
   const quick = useStartQuickListen();
@@ -121,8 +121,8 @@ export function StartTiles() {
       <StartTile
         icon={Shuffle}
         {...HOME_COPY.play}
-        pending={something.pending}
-        onClick={something.play}
+        pending={anyShabad.pending}
+        onClick={anyShabad.play}
       />
       <StartTile
         icon={AudioLines}

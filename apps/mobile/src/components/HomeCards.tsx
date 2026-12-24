@@ -2,7 +2,7 @@
  * The cards at the top of Home: what is live, today's Hukamnama, and two ways in —
  * as the web's (apps/player/src/components/HomeCards.tsx).
  */
-import { useHukamnama, usePlaySomething } from '@kp/api';
+import { useHukamnama, usePlayAnyShabad } from '@kp/api';
 import { DEFAULT_STATION, HOME_COPY, HUKAMNAMA_URL } from '@kp/core';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowUpRight, AudioLines, Radio, Shuffle, type LucideIcon } from 'lucide-react-native';
@@ -152,7 +152,7 @@ function Hukamnama({ shabad, source }: NonNullable<ReturnType<typeof useHukamnam
 
 /** For somebody with nothing in mind. */
 export function StartTiles() {
-  const something = usePlaySomething(supabase, playerStore, () =>
+  const anyShabad = usePlayAnyShabad(supabase, playerStore, () =>
     Alert.alert('Could not pick a shabad', 'Try again.')
   );
   const quick = useStartQuickListen();
@@ -162,8 +162,8 @@ export function StartTiles() {
       <StartTile
         icon={Shuffle}
         {...HOME_COPY.play}
-        pending={something.pending}
-        onPress={something.play}
+        pending={anyShabad.pending}
+        onPress={anyShabad.play}
       />
       <StartTile
         icon={AudioLines}
