@@ -40,7 +40,7 @@ import { BANIDB_BASE } from '~/lib/links';
 import { PlayableArt } from '~/components/ArtTile';
 import { QueueList } from '~/components/QueueList';
 import { ReadAlongLine } from '~/components/ReadAlongLine';
-import { useSavedShabadText } from '~/lib/downloads';
+import { useSavedItem, useSavedShabadText } from '~/lib/downloads';
 import { ReadAlongOptionsSheet } from '~/components/ReadAlongOptionsSheet';
 import { useReadAlongOptions } from '~/lib/read-along-options';
 import { SeekBar } from '~/components/SeekBar';
@@ -66,10 +66,8 @@ export default function NowPlayingScreen() {
   const router = useRouter();
   const openRagi = useOpenRagi();
 
-  const current = useWithTimings(
-    supabase,
-    usePlayer((s) => s.current)
-  );
+  const loaded = usePlayer((s) => s.current);
+  const current = useWithTimings(supabase, loaded, useSavedItem(loaded?.id));
   const [script] = useSearchScript();
   const [readAlong, setReadAlong] = useReadAlongOptions();
   const playing = usePlayer((s) => s.playing);
@@ -545,8 +543,8 @@ export default function NowPlayingScreen() {
             </View>
 
             {/* Said once, at the foot, so nobody reads a static highlight as a bug.
-                Null and not undefined, which is not known yet. */}
-            {lines.length && current.lineTimings === null ? (
+                Undefined is not known yet, which is not the same as having none. */}
+            {lines.length && current.lineTimings !== undefined && !isAligned(current) ? (
               <Text className="pb-6 text-center text-xs text-muted-foreground">
                 This rendition has no line timings yet — the highlight is the tagged line.
               </Text>

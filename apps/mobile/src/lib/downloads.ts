@@ -288,6 +288,12 @@ export function useSavedShabadText(shabadId: number | null | undefined): ShabadT
   }, [raw, shabadId]);
 }
 
+/** The copy a download keeps of its item, timings and all, which the saved queue has not. */
+export function useSavedItem(id: string | undefined): Playable | undefined {
+  const [raw] = useMMKVString(KEY, mmkv);
+  return useMemo(() => (id ? parse(raw)[id]?.item : undefined), [raw, id]);
+}
+
 /** What is kept here, newest last, and how much room it takes. */
 export function useDownloads() {
   const [raw] = useMMKVString(KEY, mmkv);

@@ -242,8 +242,8 @@ export function LyricsPanel({ className }: { className?: string }) {
 
       {/* Unaligned renditions hold the tagger's line rather than following the
           singing. Said once, at the foot, so nobody reads the static highlight
-          as a bug. Null and not undefined, which is not known yet. */}
-      {lines.length && current?.lineTimings === null ? (
+          as a bug. Undefined is not known yet, which is not the same as having none. */}
+      {lines.length && current?.lineTimings !== undefined && !isAligned(current) ? (
         <p className="py-4 text-center text-xs text-muted-foreground/60">
           This rendition has no line timings yet — the highlight is the tagged line.
         </p>
