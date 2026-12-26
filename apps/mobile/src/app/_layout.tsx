@@ -1,6 +1,7 @@
 import '../global.css';
 
-// By weight: the package's index would bundle all seven.
+// By weight: each package's index would bundle every weight it has.
+import { GoogleSans_600SemiBold } from '@expo-google-fonts/google-sans/600SemiBold';
 import { MuktaMahee_400Regular } from '@expo-google-fonts/mukta-mahee/400Regular';
 import { MuktaMahee_600SemiBold } from '@expo-google-fonts/mukta-mahee/600SemiBold';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -46,6 +47,7 @@ const FONTS = {
   // Android looks a linked font up by its file name, not the name inside it, so
   // `font-gurmukhi` fell back to Latin there: the keys showed `a` instead of ੳ.
   GurbaniLipi: gurbaniLipi,
+  'GoogleSans-SemiBold': GoogleSans_600SemiBold,
   'MuktaMahee-Regular': MuktaMahee_400Regular,
   'MuktaMahee-SemiBold': MuktaMahee_600SemiBold,
 };

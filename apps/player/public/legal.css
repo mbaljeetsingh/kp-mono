@@ -4,9 +4,9 @@
  * Hand-copied from packages/tokens/tokens.css (white and navy in light,
  * blue-black and pale blue in dark) rather than imported — these pages
  * are plain HTML outside the Vite build, so they can move to a landing page
- * as they are. Mukta Mahee for headings, as in the app.
+ * as they are. Google Sans for headings, as in the app.
  */
-@import url('https://fonts.googleapis.com/css2?family=Mukta+Mahee:wght@600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@600&display=swap');
 
 :root {
   --background: #ffffff;
@@ -44,7 +44,7 @@ main {
 
 h1,
 h2 {
-  font-family: 'Mukta Mahee', system-ui, sans-serif;
+  font-family: 'Google Sans', system-ui, sans-serif;
   font-weight: 600;
   line-height: 1.2;
 }
@@ -89,7 +89,7 @@ a {
 }
 
 .home {
-  font-family: 'Mukta Mahee', system-ui, sans-serif;
+  font-family: 'Google Sans', system-ui, sans-serif;
   font-size: 1.1rem;
   font-weight: 600;
   text-decoration: none;

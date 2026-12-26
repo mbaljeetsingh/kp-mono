@@ -3,6 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
+    "@expo-google-fonts/google-sans": "0.4.5",
     "@expo-google-fonts/mukta-mahee": "0.4.1",
     "@kp/api": "workspace:*",
     "@kp/core": "workspace:*",

@@ -196,6 +196,9 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@expo-google-fonts/google-sans':
+        specifier: 0.4.5
+        version: 0.4.5
       '@expo-google-fonts/mukta-mahee':
         specifier: 0.4.1
         version: 0.4.1
@@ -1355,6 +1358,9 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@expo-google-fonts/google-sans@0.4.5':
+    resolution: {integrity: sha512-BZg7MzNaybf8OpibjH83tMwEn4NF85fTSDPpTrSRJtHgfEYIffnfQ7Sxy5YVDbA+yh6gFTjj77YRH4ZC6aVLow==}
 
   '@expo-google-fonts/material-symbols@0.4.48':
     resolution: {integrity: sha512-aZztj44PyA/sj3TXSwwpLJwqMlTUJ49okbZJYURzEcuERxMQB0KbX7RrLBi8WJnuWz5HFOLlTRxORrJfNnUPNQ==}
@@ -7107,6 +7113,8 @@ snapshots:
     dependencies:
       '@eslint/core': 1.2.1
       levn: 0.4.1
+
+  '@expo-google-fonts/google-sans@0.4.5': {}
 
   '@expo-google-fonts/material-symbols@0.4.48': {}
 

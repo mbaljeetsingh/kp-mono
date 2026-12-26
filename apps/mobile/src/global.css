@@ -28,20 +28,21 @@
 }
 
 /*
- * Mukta Mahee for titles and for Gurbani — the family the web loads from Google
- * Fonts (packages/tokens/theme.css says why). Here it comes from the
- * @expo-google-fonts package and is registered in the root layout under
+ * Google Sans for titles and Mukta Mahee for Gurbani — the families the web loads
+ * from Google Fonts (packages/tokens/theme.css says why). Here they come from the
+ * @expo-google-fonts packages and are registered in the root layout under
  * these names, one family per weight, because that is the one form both iOS
  * and Android resolve identically. So: never stack `font-semibold` on top of
  * these — the weight is already in the family, and asking for a bolder face
  * of a single-weight family falls back to the system font.
  *
- * And give it room: over half its size is kept for what hangs below the line,
- * and iOS takes what a short line height lacks off the top. A title needs a line
- * 1.35 times its size and Gurbani 1.45, or the tops of the letters are cut.
+ * And give them room: iOS takes what a short line height lacks off the top. A
+ * title needs a line at least 1.25 times its size. Gurbani needs 1.45: Mukta
+ * Mahee keeps over half its size for what hangs below the line. Less than that
+ * and the tops of the letters are cut.
  */
 @utility font-display {
-  font-family: 'MuktaMahee-SemiBold';
+  font-family: 'GoogleSans-SemiBold';
 }
 
 @utility font-gurbani {

@@ -159,19 +159,23 @@ body {
 }
 
 /*
- * Mukta Mahee, the one face the apps ship beyond the system stack: titles — the
- * app name, screen headings — and every line of Gurbani drawn from BaniDB, so
- * the read-along stops depending on whichever Gurmukhi face the OS happens to
- * have. Drawn as one family for both scripts, and the Gurmukhi of the Hukamnama
- * app too. Two weights: 400, and 600 for titles and the line being sung.
+ * The two faces the web apps ship beyond the system stack.
  *
- * It loads from Google Fonts via <link> in each app's index.html (a stylesheet
- * @import would land after first paint); the Expo app bundles its own copy and
+ * Google Sans is for titles — the app name, screen headings — at 600, the only
+ * weight loaded: a title without `font-semibold` would still be drawn at 600.
+ *
+ * Mukta Mahee is for every line of Gurbani drawn from BaniDB, so the read-along
+ * stops depending on whichever Gurmukhi face the OS happens to have; it is the
+ * Gurmukhi of the Hukamnama app too. Two weights: 400, and 600 for the line
+ * being sung.
+ *
+ * Both load from Google Fonts via <link> in each app's index.html (a stylesheet
+ * @import would land after first paint); the Expo app bundles its own fonts and
  * names each weight in its own global.css, which is why the utilities live here
  * per surface rather than in tokens.css.
  */
 @utility font-display {
-  font-family: 'Mukta Mahee', system-ui, sans-serif;
+  font-family: 'Google Sans', system-ui, sans-serif;
 }
 
 @utility font-gurbani {
