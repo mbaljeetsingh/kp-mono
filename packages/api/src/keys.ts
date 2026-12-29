@@ -14,8 +14,8 @@ export const keys = {
     recent: (userId: string | null, ids: readonly string[]) =>
       ['shabads', 'recent', userId, ids] as const,
     random: (seed: number) => ['shabads', 'random', seed] as const,
-    /** By day, so "today" is asked again when it is tomorrow. */
-    fresh: (since: number | null, day: string) => ['shabads', 'new', since, day] as const,
+    fresh: () => ['shabads', 'new'] as const,
+    /** By visit and by day: another ragi's when they come back, the same one until then. */
     moreFromRagi: (since: number | null, day: string) =>
       ['shabads', 'more-from-ragi', since, day] as const,
     atHour: (part: string) => ['shabads', 'at-hour', part] as const,

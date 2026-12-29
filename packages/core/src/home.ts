@@ -9,7 +9,7 @@ import type { Playable } from './types';
 
 /**
  * Top to bottom: what is on now, a way in for somebody with nothing in mind,
- * what is new, what is theirs, then ways to wander.
+ * the way back to what they played, what is new, then ways to wander.
  *
  * Browsing by raag belongs after 'hour', once there are raags to browse. The one
  * BaniDB gives is the raag a shabad is written in, and ragis often sing it in
@@ -20,8 +20,8 @@ export const HOME_SECTIONS = [
   'live',
   'hukamnama',
   'start',
-  'new',
   'recent',
+  'new',
   'hour',
   'ragi',
   'many',
@@ -44,6 +44,9 @@ export const HOME_COPY = {
     more: 'Play more',
   },
   recent: { title: 'Recently played' },
+  // The same for everybody, and no count. It was "New since your last visit, 66
+  // shabads, by 18 ragis": a date nobody remembers, and a number to catch up on.
+  new: { title: 'Recently added' },
   hour: {
     title: 'Sung at this hour',
     note: (part: DayPart) => `Sri Harimandir Sahib, ${part.when}`,
@@ -64,67 +67,6 @@ export const HOME_HOUR = 3;
 /** "1,564 shabads", "1 ragi". */
 export function counted(n: number, noun: string): string {
   return `${n.toLocaleString('en')} ${noun}${n === 1 ? '' : 's'}`;
-}
-
-// ── what is new ─────────────────────────────────────────────────────────────
-
-/** How many shabads went live since some moment, and by how many ragis. */
-export interface NewCount {
-  shabads: number;
-  ragis: number;
-}
-
-/** The moments Home asks about: the last visit when there was one, today, this week. */
-export interface NewSince<T> {
-  visit: T | null;
-  today: T;
-  week: T;
-}
-
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
-
-/** "Today" is the listener's, from their own midnight. */
-export function newSince(lastVisit: number | null, now: Date): NewSince<Date> {
-  return {
-    visit: lastVisit === null ? null : new Date(lastVisit),
-    today: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
-    week: new Date(now.getTime() - 7 * DAY_MS),
-  };
-}
-
-/**
- * Fewer than this and "New since your last visit" would stand over one or two
- * covers. The ordinary shelf shows them first anyway.
- */
-export const NEW_SHELF_MIN = 4;
-
-/**
- * The heading over what is new, and what goes under it.
- *
- * `items` is one per ragi, newest first (new_shabads), so the ones since the
- * last visit are the first `visit.ragis` of them.
- */
-export function newShelf(
-  items: readonly Playable[],
-  counts: NewSince<NewCount>
-): { title: string; note: string | null; items: readonly Playable[] } {
-  const { visit, today, week } = counts;
-  if (visit && visit.ragis >= NEW_SHELF_MIN) {
-    return {
-      title: 'New since your last visit',
-      note: `${counted(visit.shabads, 'shabad')}, by ${counted(visit.ragis, 'ragi')}`,
-      items: items.slice(0, visit.ragis),
-    };
-  }
-  const [count, when] = today.shabads ? [today, 'today'] : [week, 'this week'];
-  return {
-    title: 'Recently added',
-    note: count.shabads
-      ? `${counted(count.shabads, 'shabad')} ${when}, by ${counted(count.ragis, 'ragi')}`
-      : null,
-    items,
-  };
 }
 
 // ── more from a ragi ────────────────────────────────────────────────────────
@@ -149,6 +91,9 @@ export function moreFromRagi(
 }
 
 // ── today's Hukamnama ───────────────────────────────────────────────────────
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 /** The hour in Amritsar by which the day's Hukamnama has been taken, with an hour to spare. */
 const TAKEN_BY = 6;

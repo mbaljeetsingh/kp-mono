@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 
-import { dayPartById, newSince } from '@kp/core';
+import { dayPartById } from '@kp/core';
 
 import type { KpClient } from './client';
 import {
@@ -223,39 +223,14 @@ function rpcAnswering(rows: unknown[]) {
 }
 
 describe('newShabads', () => {
-  const now = new Date(2026, 11, 23, 18, 30);
-  const counted = (shabads: number[], ragis: number[]) => [
-    { shabad: shabadRow('a'), new_counts: shabads, new_ragis: ragis },
-    { shabad: shabadRow('b'), new_counts: shabads, new_ragis: ragis },
-  ];
-
-  it('gives each date its own count, whatever order they were asked in', async () => {
-    const { client, rpc } = rpcAnswering(counted([5, 90, 40], [3, 30, 20]));
-    const visit = new Date(2026, 11, 20, 9).getTime();
-    const { items, counts } = await newShabads(client, newSince(visit, now));
-
-    const asked = (rpc.mock.calls[0]![1].since as string[]).map((date) => new Date(date));
-    expect(asked[0]).toEqual(new Date(2026, 11, 23));
-    expect(asked[1]).toEqual(new Date(2026, 11, 16, 18, 30));
-    expect(asked[2]).toEqual(new Date(visit));
-    expect(counts).toEqual({
-      today: { shabads: 5, ragis: 3 },
-      week: { shabads: 90, ragis: 30 },
-      visit: { shabads: 40, ragis: 20 },
-    });
-    expect(items.map((item) => item.id)).toEqual(['a', 'b']);
-  });
-
-  it('asks nothing about a visit that never was, and counts nothing in an empty archive', async () => {
-    const { client, rpc } = rpcAnswering([]);
-    const { items, counts } = await newShabads(client, newSince(null, now));
-    expect(rpc.mock.calls[0]![1].since).toHaveLength(2);
-    expect(items).toEqual([]);
-    expect(counts).toEqual({
-      today: { shabads: 0, ragis: 0 },
-      week: { shabads: 0, ragis: 0 },
-      visit: null,
-    });
+  it('keeps the order it is given, and asks about no dates', async () => {
+    const { client, rpc } = rpcAnswering([
+      { shabad: shabadRow('b'), new_counts: [], new_ragis: [] },
+      { shabad: shabadRow('a'), new_counts: [], new_ragis: [] },
+    ]);
+    const items = await newShabads(client);
+    expect(items.map((item) => item.id)).toEqual(['b', 'a']);
+    expect(rpc.mock.calls[0]).toEqual(['new_shabads', { max_rows: 12 }]);
   });
 });
 

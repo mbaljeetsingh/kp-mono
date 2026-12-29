@@ -1,8 +1,7 @@
 /**
- * When this listener was last here, for "New since your last visit".
+ * When this listener was last here, for "More from", which is settled once a visit.
  *
- * Kept on the device, like recent plays: it works without an account, and what
- * is new to somebody on their phone is new to them on their phone.
+ * Kept on the device, like recent plays, and never sent anywhere.
  */
 
 export interface Visit {
@@ -14,7 +13,7 @@ export interface Visit {
 
 /**
  * How long away makes a new visit. Long enough that a morning of coming back to
- * Home is one, and what was new at breakfast is still new after a few shabads.
+ * Home is one, and the ragi followed at breakfast is still there after a few shabads.
  */
 export const VISIT_GAP_MS = 4 * 60 * 60 * 1000;
 

@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import {
-  counted,
-  isTodaysHukamnama,
-  moreFromRagi,
-  newShelf,
-  newSince,
-  ragiToFollow,
-  untilNextHukamnama,
-  type NewCount,
-} from './home';
+import { counted, isTodaysHukamnama, moreFromRagi, ragiToFollow, untilNextHukamnama } from './home';
 import type { Playable } from './types';
 
 const shabad = (id: string, artist?: string): Playable => ({
@@ -18,47 +9,6 @@ const shabad = (id: string, artist?: string): Playable => ({
   url: 'https://example.test/a.mp3',
   artist,
   subtitle: artist && `Bhai ${artist}`,
-});
-const NONE: NewCount = { shabads: 0, ragis: 0 };
-const twelve = Array.from({ length: 12 }, (_, i) => shabad(String(i)));
-
-describe('newSince', () => {
-  it('asks about the last visit, the listener’s midnight and a week', () => {
-    const now = new Date(2026, 11, 23, 9, 30);
-    const { visit, today, week } = newSince(5, now);
-    expect(visit).toEqual(new Date(5));
-    expect(today).toEqual(new Date(2026, 11, 23));
-    expect(now.getTime() - week.getTime()).toBe(7 * 86_400_000);
-    expect(newSince(null, now).visit).toBeNull();
-  });
-});
-
-describe('newShelf', () => {
-  it('shows only what is new under "New since your last visit"', () => {
-    const shelf = newShelf(twelve, { visit: { shabads: 9, ragis: 5 }, today: NONE, week: NONE });
-    expect(shelf.title).toBe('New since your last visit');
-    expect(shelf.note).toBe('9 shabads, by 5 ragis');
-    expect(shelf.items).toEqual(twelve.slice(0, 5));
-  });
-
-  it('does not say so over two covers', () => {
-    const shelf = newShelf(twelve, {
-      visit: { shabads: 30, ragis: 3 },
-      today: { shabads: 1, ragis: 1 },
-      week: { shabads: 40, ragis: 9 },
-    });
-    expect(shelf.title).toBe('Recently added');
-    expect(shelf.note).toBe('1 shabad today, by 1 ragi');
-    expect(shelf.items).toHaveLength(12);
-  });
-
-  it('counts the week when today has nothing, and nothing when neither has', () => {
-    const week = { shabads: 1564, ragis: 128 };
-    expect(newShelf(twelve, { visit: null, today: NONE, week }).note).toBe(
-      '1,564 shabads this week, by 128 ragis'
-    );
-    expect(newShelf(twelve, { visit: null, today: NONE, week: NONE }).note).toBeNull();
-  });
 });
 
 describe('counted', () => {

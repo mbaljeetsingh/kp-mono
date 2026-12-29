@@ -88,14 +88,12 @@ const SLIDE = 'basis-40 pl-3 @2xl:basis-1/5 @2xl:pl-4';
 /** A row of them. Playing one queues the rest of the row behind it. */
 export function CoverShelf({
   title,
-  note,
   action,
   items,
   loading,
   onPress = (index) => playerActions.playList([...items], index),
 }: {
   title: string;
-  note?: string | null;
   action?: ReactNode;
   items: readonly Playable[];
   /** Holds the row's place, so what is under it does not jump. */
@@ -106,7 +104,7 @@ export function CoverShelf({
   const playing = usePlayer((s) => s.playing);
 
   return (
-    <CarouselShelf title={title} note={note} action={action} className="@2xl:-ml-4">
+    <CarouselShelf title={title} action={action} className="@2xl:-ml-4">
       {loading
         ? Array.from({ length: 5 }, (_, i) => (
             <CarouselItem key={i} className={SLIDE}>

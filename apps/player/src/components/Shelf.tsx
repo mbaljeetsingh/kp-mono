@@ -48,13 +48,11 @@ export function ShelfHeader({
  */
 export function CarouselShelf({
   title,
-  note,
   action,
   className,
   children,
 }: {
   title: string;
-  note?: string | null;
   action?: ReactNode;
   /** On the row: its gap, against its slides' own. */
   className?: string;
@@ -66,7 +64,7 @@ export function CarouselShelf({
       className="max-sm:[&_[data-slot=carousel-content]]:-mx-4 max-sm:[&_[data-slot=carousel-content]]:px-4"
     >
       <section className="flex flex-col gap-3">
-        <ShelfHeader title={title} note={note}>
+        <ShelfHeader title={title}>
           {action}
           <CarouselPrevious className="static my-0 hidden sm:inline-flex" />
           <CarouselNext className="static my-0 hidden sm:inline-flex" />
