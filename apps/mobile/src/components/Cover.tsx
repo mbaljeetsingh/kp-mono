@@ -87,13 +87,11 @@ function Cover({
 /** A row of them. Playing one queues the rest of the row behind it. */
 export function CoverShelf({
   title,
-  note,
   href,
   items,
   loading,
 }: {
   title: string;
-  note?: string | null;
   href: Href;
   items: readonly Playable[];
   /** Holds the row's place, so what is under it does not jump. */
@@ -104,7 +102,7 @@ export function CoverShelf({
 
   return (
     <View className="gap-3">
-      <ShelfHeader title={title} note={note} href={href} />
+      <ShelfHeader title={title} href={href} />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}

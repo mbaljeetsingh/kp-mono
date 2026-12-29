@@ -60,11 +60,9 @@ export const searchRowSchema = z.object({
   last_word: z.number().nullish(),
 });
 
-/** A row of `new_shabads`. The counts are one per date asked about, and the same on every row. */
+/** A row of `new_shabads`. It also counts what is new since any dates asked about; none are. */
 export const newRowSchema = z.object({
   shabad: shabadRowSchema,
-  new_counts: z.array(z.number()),
-  new_ragis: z.array(z.number()),
 });
 
 /** One shabad and how many ragis have sung it, with a few of them for the card. */

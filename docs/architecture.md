@@ -145,9 +145,12 @@ the first time a row is published and never again. `created_at` is when it was
 drafted, and on 23 December 2026 1,543 drafts from October and November were
 published in an afternoon: "Recently added" listed them below everything drafted
 since. The shelf holds one shabad per ragi (`new_shabads`), because recordings
-are tagged a ragi's set at a time, and its heading takes the first of your last
-visit, today and this week that has anything to say. The last visit is kept on
-the device, like recent plays before an account.
+are tagged a ragi's set at a time. It is "Recently added" for everybody, with no
+count. Until 29 December 2026 it could be "New since your last visit: 66 shabads,
+by 18 ragis", which counted from a date nobody remembers and read as a backlog.
+The last visit is still kept on the device, because "More from" a ragi changes
+once a visit, but it is no longer sent with a request. `new_shabads` still counts
+by date for the installed apps that ask it to.
 
 **Recently played keeps still while somebody is looking at it.** Every play puts
 a shabad first in the list, so the tiles moved under the finger, and moved again

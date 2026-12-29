@@ -1,6 +1,6 @@
 /**
- * What time it is and when this listener was last here, for the shelves that say
- * "new" and "at this hour".
+ * What time it is and when this listener was last here, for "Sung at this hour" and
+ * for "More from", which is settled once a visit.
  *
  * Looked at when Home opens, whenever the app comes back to the front, and every few
  * minutes while it stays there: a phone keeps Home open for days, and a computer left

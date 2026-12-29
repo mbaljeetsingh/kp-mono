@@ -15,8 +15,6 @@ import {
   groupByLine,
   HOME_HOUR,
   moreFromRagi,
-  newShelf,
-  newSince,
   ragiToFollow,
   VISIT_GAP_MS,
   withTimings,
@@ -158,13 +156,15 @@ export function useRecentShabads(
   });
 }
 
-/** Home's first shelf: what is new, under the heading that fits this visit. */
-export function useNewShabads(client: KpClient, visiting: Visiting | null) {
+/**
+ * What is new, for Home. Asked again when the app comes back to the front, which no
+ * other list is: a phone keeps Home open for days, and this one would stop being new.
+ */
+export function useNewShabads(client: KpClient): UseQueryResult<Playable[]> {
   return useQuery({
-    queryKey: keys.shabads.fresh(visiting?.since ?? null, visiting?.now.toDateString() ?? ''),
-    queryFn: () => newShabads(client, newSince(visiting!.since, visiting!.now)),
-    enabled: visiting !== null,
-    select: ({ items, counts }) => newShelf(items, counts),
+    queryKey: keys.shabads.fresh(),
+    queryFn: () => newShabads(client),
+    refetchOnWindowFocus: true,
   });
 }
 

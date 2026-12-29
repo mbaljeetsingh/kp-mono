@@ -13,8 +13,6 @@ import {
   toPlayable,
   type DayPart,
   type LineHit,
-  type NewCount,
-  type NewSince,
   type Playable,
   type SearchScript,
 } from '@kp/core';
@@ -324,32 +322,12 @@ export function pickLines(client: KpClient, from?: PickFrom): Promise<Playable[]
 /** Covers on a shelf. More than that is a list, and there is one behind "See all". */
 const SHELF_SIZE = 12;
 
-export interface NewShabads {
-  /** One per ragi, newest first. */
-  items: Playable[];
-  counts: NewSince<NewCount>;
-}
-
-/**
- * What went live lately, and how much of it since each date Home could name.
- * @kp/core's `newShelf` picks the heading.
- */
-export async function newShabads(client: KpClient, since: NewSince<Date>): Promise<NewShabads> {
-  const dates = [since.today, since.week, ...(since.visit ? [since.visit] : [])];
-  const { data, error } = await client.rpc('new_shabads', {
-    since: dates.map((date) => date.toISOString()),
-    max_rows: SHELF_SIZE,
-  });
+/** What went live lately: each ragi's newest, newest first, so one long set cannot fill the shelf. */
+export async function newShabads(client: KpClient): Promise<Playable[]> {
+  const { data, error } = await client.rpc('new_shabads', { max_rows: SHELF_SIZE });
   if (error) throw toError(error);
   const { rows } = parseRows(newRowSchema, (data as unknown[]) ?? []);
-  const count = (at: number): NewCount => ({
-    shabads: rows[0]?.new_counts[at] ?? 0,
-    ragis: rows[0]?.new_ragis[at] ?? 0,
-  });
-  return {
-    items: rows.map((row) => toPlayable(row.shabad)),
-    counts: { today: count(0), week: count(1), visit: since.visit ? count(2) : null },
-  };
+  return rows.map((row) => toPlayable(row.shabad));
 }
 
 /** The newest of one ragi's, for a shelf. */

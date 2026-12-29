@@ -5,7 +5,7 @@
  *
  * Local stack only, as permissions.db.test.ts is. Reads whatever it holds.
  */
-import { DAY_PARTS, knownBy, newSince } from '@kp/core';
+import { DAY_PARTS, knownBy } from '@kp/core';
 import { createClient } from '@supabase/supabase-js';
 import { expect, inject, it } from 'vite-plus/test';
 
@@ -28,12 +28,10 @@ it('lists the newest by when they went live', async () => {
   expect(items.length).toBeGreaterThan(0);
 });
 
-it('has a shelf of what is new, one per ragi, with a count for each date', async () => {
-  const { items, counts } = await newShabads(anon, newSince(0, new Date()));
+it('has a shelf of what is new, one per ragi', async () => {
+  const items = await newShabads(anon);
   expect(items.length).toBeGreaterThan(0);
   expect(new Set(items.map((item) => item.artist)).size).toBe(items.length);
-  expect(counts.visit!.shabads).toBeGreaterThanOrEqual(items.length);
-  expect(counts.visit!.shabads).toBeGreaterThanOrEqual(counts.week.shabads);
 });
 
 it('picks one each from a few ragis', async () => {

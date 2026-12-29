@@ -30,10 +30,10 @@ import { cn } from '~/lib/utils';
 
 const RAGI_LIMIT = 12;
 
-/** What is new, under the heading that fits this visit. */
-export function NewShelf({ visiting }: { visiting: Visiting | null }) {
-  const { data, isPending, isError, refetch } = useNewShabads(supabase, visiting);
-  const title = data?.title ?? 'Recently added';
+/** What is new, the same for everybody. */
+export function NewShelf() {
+  const { data, isPending, isError, refetch } = useNewShabads(supabase);
+  const { title } = HOME_COPY.new;
   const seeAll = (
     <Link to="/shabads" className={SEE_ALL}>
       <SeeAll of={title} />
@@ -56,18 +56,9 @@ export function NewShelf({ visiting }: { visiting: Visiting | null }) {
       </section>
     );
   }
-  if (!isPending && !data?.items.length) return null;
+  if (!isPending && !data?.length) return null;
 
-  return (
-    <CoverShelf
-      title={title}
-      // Its line is held while it loads: the shelf under it would move by one.
-      note={data ? data.note : '\u00a0'}
-      items={data?.items ?? []}
-      loading={isPending}
-      action={seeAll}
-    />
-  );
+  return <CoverShelf title={title} items={data ?? []} loading={isPending} action={seeAll} />;
 }
 
 /** The recent list, from the same query its own page reads. */
@@ -90,7 +81,8 @@ function useRecentShelf() {
 }
 
 /**
- * The way back in. Small, and under what is new: it is the shelf a listener knows.
+ * The way back in, over what is new: it is what a returning listener most often wants.
+ * Small, because it is the shelf they know.
  * Nothing at all for somebody who has not played yet. What is playing stays on it,
  * lit and where it was: left out, replaying a shabad from here looked like playing it
  * removed it.
