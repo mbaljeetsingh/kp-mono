@@ -17,7 +17,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated';
 import type { ReadAlongTextSize, VerseSegment } from '@kp/core';
-import { Text, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, Text, type LayoutChangeEvent } from 'react-native';
 import { useColors } from '~/lib/theme';
 
 const LINE_SIZE: Record<ReadAlongTextSize, string> = {
@@ -38,6 +38,7 @@ export function ReadAlongLine({
   translation,
   textSize,
   lit,
+  onPress,
   onLayout,
 }: {
   segments: VerseSegment[];
@@ -45,6 +46,8 @@ export function ReadAlongLine({
   translation?: string;
   textSize: ReadAlongTextSize;
   lit: boolean;
+  /** Plays the line. Left out for one with nowhere to go, which is then only text. */
+  onPress?: () => void;
   onLayout: (e: LayoutChangeEvent) => void;
 }) {
   const colors = useColors();
@@ -58,7 +61,15 @@ export function ReadAlongLine({
   const secondary = lit ? 'text-muted-foreground' : 'text-verse-translation';
 
   return (
-    <View className="py-1.5 pl-3.5 pr-3" onLayout={onLayout}>
+    <Pressable
+      // Not `disabled` without one: that is read out as a dimmed control, on every line
+      // of a shabad with no timings.
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : 'text'}
+      accessibilityHint={onPress ? 'Plays this line' : undefined}
+      onLayout={onLayout}
+      className={`rounded-r-md py-1.5 pl-3.5 pr-3 ${onPress ? 'active:bg-accent' : ''}`}
+    >
       <Animated.View
         pointerEvents="none"
         style={litLayer}
@@ -88,6 +99,6 @@ export function ReadAlongLine({
       {translation ? (
         <Text className={`pt-0.5 text-[13px] leading-[18px] ${secondary}`}>{translation}</Text>
       ) : null}
-    </View>
+    </Pressable>
   );
 }

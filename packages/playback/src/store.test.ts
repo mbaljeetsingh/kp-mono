@@ -60,6 +60,54 @@ describe('swapCurrent', () => {
   });
 });
 
+describe('playFrom', () => {
+  const status = (position: number, playing: boolean) =>
+    store.getState().onStatus({ position, duration: 100, playing });
+
+  it('moves there and leaves a playing shabad playing', () => {
+    store.getState().play(segment('a', 0, 100));
+    status(5, true);
+    fake.calls.length = 0;
+    store.getState().playFrom(40);
+    expect(fake.calls).toEqual(['seek 40']);
+    expect(store.getState().position).toBe(40);
+  });
+
+  it('starts a paused one', () => {
+    store.getState().play(segment('a', 0, 100));
+    status(5, true);
+    store.getState().toggle();
+    fake.calls.length = 0;
+    store.getState().playFrom(40);
+    expect(fake.calls).toEqual(['seek 40', 'play']);
+  });
+
+  it('loads one that failed again, at the moment pressed', () => {
+    store.getState().play(segment('a', 0, 100));
+    store.getState().onStatus({ position: 0, duration: 0, playing: false, failed: true });
+    fake.calls.length = 0;
+    store.getState().playFrom(40);
+    expect(fake.calls).toEqual(['seek 40', 'load https://x/a.mp3@40 again', 'play']);
+    expect(store.getState()).toMatchObject({ position: 40, starting: 'a', failed: null });
+  });
+
+  it('counts as the last press, whether or not something was playing', () => {
+    store.getState().play(segment('a', 0, 100));
+    status(5, true);
+    const isLatest = store.getState().ask();
+    store.getState().playFrom(40);
+    expect(isLatest()).toBe(false);
+  });
+
+  it('does not give up on one still connecting', () => {
+    store.getState().play(segment('a', 0, 100));
+    fake.calls.length = 0;
+    store.getState().playFrom(40);
+    expect(fake.calls).toEqual(['seek 40']);
+    expect(store.getState().starting).toBe('a');
+  });
+});
+
 describe('recently played', () => {
   it('remembers what starts, latest first, across a restart', async () => {
     const storage = memoryStorage();

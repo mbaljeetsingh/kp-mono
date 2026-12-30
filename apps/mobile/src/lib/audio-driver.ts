@@ -71,6 +71,13 @@ export function createNativeAudioDriver(
   let broken = false;
 
   /*
+   * Where a seek within the loaded file is going, until it lands. Status still
+   * carries the old position until then, which put the highlight and the scroll
+   * back on the line that was left for a moment after a new one was pressed.
+   */
+  let seekingTo: { position: number } | null = null;
+
+  /*
    * How long a source may take to open before it is called failed, and then how
    * long its seek may take before status flows again regardless. One that never
    * loads — a dropped connection, a server that does not answer — would otherwise
@@ -141,7 +148,7 @@ export function createNativeAudioDriver(
         return;
       }
       onStatus({
-        position: (status.currentTime ?? 0) + clockOffset,
+        position: seekingTo?.position ?? (status.currentTime ?? 0) + clockOffset,
         duration: Number.isFinite(status.duration) ? (status.duration ?? 0) + clockOffset : 0,
         playing: status.playing ?? false,
       });
@@ -214,6 +221,7 @@ export function createNativeAudioDriver(
     const local = localSource(archiveUrl, kept);
     const url = local ?? archiveUrl;
     clockOffset = local ? (kept?.start ?? 0) : 0;
+    seekingTo = null;
     const startAt = Math.max(0, recordingStartAt - clockOffset);
 
     const same = player !== null && url === loadedUrl && !again;
@@ -256,7 +264,8 @@ export function createNativeAudioDriver(
     if (settling || !player || !loaded || loadedUrl !== loaded.archiveUrl) return;
     const { archiveUrl, nowPlaying } = loaded;
     if (localSource(archiveUrl, keptSlice(nowPlaying))) {
-      load(archiveUrl, player.currentTime, nowPlaying);
+      // Asked for by a play that may follow a seek at once: a line pressed while paused.
+      load(archiveUrl, seekingTo?.position ?? player.currentTime, nowPlaying);
     }
   }
 
@@ -274,7 +283,19 @@ export function createNativeAudioDriver(
       player?.pause();
     },
     seek(seconds) {
-      void player?.seekTo(Math.max(0, seconds - clockOffset));
+      if (!player) return;
+      // Dropped by a file that has not loaded yet, which then began where the load
+      // was told to. The lyrics are often here first, so a line can be pressed then.
+      if (settling && !settling.seeking) {
+        settling.startAt = Math.max(0, seconds - clockOffset);
+        return;
+      }
+      const seek = { position: seconds };
+      seekingTo = seek;
+      // A newer seek, or a load, has taken over by the time an older one is done.
+      void player.seekTo(Math.max(0, seconds - clockOffset)).finally(() => {
+        if (seekingTo === seek) seekingTo = null;
+      });
     },
     // The title and artwork alone, unless the slice has moved: one line has become the
     // whole shabad. The full call makes Android a new media session, and a tile drawn
