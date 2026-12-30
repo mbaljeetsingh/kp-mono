@@ -45,6 +45,13 @@ const QUEUE_KEY = 'kp:queue';
 const REPEAT_KEY = 'kp:repeat';
 const RESUME_KEY = 'kp:resume';
 const RECENT_KEY = 'kp:recent';
+/**
+ * What `failed` says, in a bar and over a full player's transport. Not whose fault it
+ * is: from here SGPC's server and the listener's own connection look the same.
+ */
+export const LOAD_FAILED = 'Couldn’t load';
+export const LOAD_FAILED_RETRY = `${LOAD_FAILED}. Press Play to try again.`;
+
 /** As long as the mobile driver lets a load settle before giving up on it. */
 const STARTING_TIMEOUT_MS = 15_000;
 
@@ -77,6 +84,11 @@ export interface PlayerState {
   duration: number;
   /** True between asking for an item and the driver reporting it playing. */
   starting: string | null;
+  /**
+   * What was asked for and would not load, until it plays or something else is
+   * asked for. Not set for a queue restored at launch, which nobody pressed.
+   */
+  failed: string | null;
   /** Renditions played on this device, latest first. See @kp/core's recent.ts. */
   recentIds: readonly string[];
   /** Storage has been read, so `recentIds` is the whole list and not just this session's. */
@@ -172,6 +184,10 @@ export function createPlayerStore({
   // Until storage has been read, writing the recent list would replace what is
   // saved with the one play this session knows about. Hydrate writes it instead.
   let recentRead = false;
+  // The driver holds a source that came to nothing, so Play has to load it again.
+  // On 30 December 2026 every ragi-wise recording answered 503 for hours, and only
+  // playing something else first would have brought one back once the server was.
+  let dead = false;
   // What the listener asked for last, by number. See `ask`.
   let asked = 0;
 
@@ -213,6 +229,13 @@ export function createPlayerStore({
       };
     }
 
+    /** Every load but a restored queue's, so none forgets to say that the last one died. */
+    function load(item: Playable, at: number) {
+      const again = dead;
+      dead = false;
+      driver?.load(item.url, at, nowPlaying(item), again);
+    }
+
     let startingTimer: unknown;
 
     function markStarting(id: string) {
@@ -220,9 +243,11 @@ export function createPlayerStore({
       // plays: without this the play button would spin for good.
       if (startingTimer) clearTimeout(startingTimer);
       startingTimer = setTimeout(() => {
-        if (get().starting === id) set({ starting: null });
+        if (get().starting !== id) return;
+        dead = true;
+        set({ starting: null, failed: id });
       }, STARTING_TIMEOUT_MS);
-      set({ starting: id });
+      set({ starting: id, failed: null });
     }
 
     /** It is being listened to from here on, which is what Recently played lists. */
@@ -256,7 +281,7 @@ export function createPlayerStore({
         quick: !quick || quick.done ? quick : isExcerpt(item) ? withLine(quick, item) : null,
       });
       remember(item);
-      driver?.load(item.url, startPositionFor(item, resume[item.id]), nowPlaying(item));
+      load(item, startPositionFor(item, resume[item.id]));
       driver?.play();
       persistQueue();
     }
@@ -274,9 +299,10 @@ export function createPlayerStore({
         position: at,
         playing: false,
         starting: null,
+        failed: null,
         quick,
       });
-      driver?.load(item.url, at, nowPlaying(item));
+      load(item, at);
       persistQueue();
     }
 
@@ -342,6 +368,7 @@ export function createPlayerStore({
       position: 0,
       duration: 0,
       starting: null,
+      failed: null,
       recentIds: [],
       recentReady: false,
       quick: null,
@@ -415,9 +442,29 @@ export function createPlayerStore({
         }
       },
 
-      onStatus({ position, duration, playing }) {
+      onStatus({ position, duration, playing, failed }) {
         const s = get();
-        set({ position, duration, playing, starting: playing ? null : s.starting });
+        if (failed) {
+          dead = true;
+          // The position stays, because it is where Play picks up again.
+          const wanted = s.playing || s.starting !== null;
+          set({
+            playing: false,
+            starting: null,
+            failed: wanted ? (s.current?.id ?? null) : s.failed,
+          });
+          return;
+        }
+        // A source that never opened reads 0:00. One that was only slow does play.
+        if (dead && !playing) return;
+        dead = false;
+        set({
+          position,
+          duration,
+          playing,
+          starting: playing ? null : s.starting,
+          failed: playing ? null : s.failed,
+        });
 
         if (!s.current) return;
 
@@ -518,6 +565,7 @@ export function createPlayerStore({
         remember(s.current);
         // A restored or cued file may still be settling, so this can wait too.
         markStarting(s.current.id);
+        if (dead) load(s.current, s.position);
         driver?.play();
       },
 
@@ -615,8 +663,8 @@ export function createPlayerStore({
         const { current, quick, playing } = get();
         if (!current?.full) return;
         asked++;
-        // Nothing is loaded for it: the file is the same one and only the edges
-        // move, which the lock screen has to be told.
+        // Nothing is loaded for it, unless its line would not load: the file is the
+        // same one and only the edges move, which the lock screen has to be told.
         const item = inFull(current);
         set({
           current: item,
@@ -630,6 +678,7 @@ export function createPlayerStore({
         remember(item);
         if (playing) return;
         markStarting(item.id);
+        if (dead) load(item, get().position);
         driver?.play();
       },
 

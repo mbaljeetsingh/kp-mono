@@ -61,8 +61,17 @@ export function createWebAudioDriver(onStatus: (status: DriverStatus) => void): 
     onStatus({
       position: pendingSeek ? pendingAt : el.currentTime,
       duration: Number.isFinite(el.duration) ? el.duration : 0,
-      playing: !el.paused,
+      // A file that will not open leaves the element unpaused, so on its own
+      // `paused` said a refused recording was playing.
+      playing: !el.paused && !el.error,
     });
+  }
+
+  // Not stopReporting, whose last report would follow this one.
+  function fail() {
+    if (timer) clearInterval(timer);
+    timer = null;
+    onStatus({ position: 0, duration: 0, playing: false, failed: true });
   }
 
   function startReporting() {
@@ -82,6 +91,7 @@ export function createWebAudioDriver(onStatus: (status: DriverStatus) => void): 
   el.addEventListener('playing', startReporting);
   el.addEventListener('pause', stopReporting);
   el.addEventListener('ended', stopReporting);
+  el.addEventListener('error', fail);
   // Setting currentTime at readyState 0 fires no timeupdate, so without this
   // a restored-but-unplayed item would read 0:00 until playback started.
   el.addEventListener('loadedmetadata', report);

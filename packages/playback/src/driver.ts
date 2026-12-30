@@ -10,8 +10,12 @@
  * player testable with a fake.
  */
 export interface AudioDriver {
-  /** Point at a URL and begin at `startAt` seconds on the file's clock. */
-  load(url: string, startAt: number, nowPlaying?: NowPlaying): void;
+  /**
+   * Point at a URL and begin at `startAt` seconds on the file's clock. `again` says
+   * what was loaded before came to nothing, by the driver's word or because no sound
+   * came of it: the same URL has to be fetched anew then, not sought in.
+   */
+  load(url: string, startAt: number, nowPlaying?: NowPlaying, again?: boolean): void;
   play(): void;
   pause(): void;
   /** Absolute seconds into the file, not into the segment. */
@@ -73,4 +77,10 @@ export interface DriverStatus {
   position: number;
   duration: number;
   playing: boolean;
+  /**
+   * What was last loaded will not play: the server refused it, or nothing came in
+   * time. The rest of that status means nothing, and the way on is another `load`,
+   * even of the same URL.
+   */
+  failed?: boolean;
 }

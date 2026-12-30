@@ -29,6 +29,7 @@ class FakeAudio extends EventTarget {
   paused = true;
   duration = NaN;
   readyState = 0;
+  error: { code: number } | null = null;
   #src = '';
   #time = 0;
   // A seek before metadata is held as the "default playback start position"
@@ -40,6 +41,7 @@ class FakeAudio extends EventTarget {
   }
   set src(url: string) {
     this.#src = url;
+    this.error = null;
     this.readyState = 0;
     this.duration = NaN;
     this.#time = 0;
@@ -75,6 +77,11 @@ class FakeAudio extends EventTarget {
     this.#held = 0;
     this.dispatchEvent(new Event('loadedmetadata'));
     if (!this.paused) this.dispatchEvent(new Event('playing'));
+  }
+  /** The server refuses the file. As in a browser, `paused` is left as it was. */
+  refuse() {
+    this.error = { code: 4 };
+    this.dispatchEvent(new Event('error'));
   }
   /** Sound coming out: the clock only moves on a loaded, unpaused element. */
   elapse(seconds: number) {
@@ -120,6 +127,24 @@ afterEach(() => {
 });
 
 describe('web audio driver', () => {
+  it('says when a file is refused, and plays the shabad once it is served again', () => {
+    const { el, store, tick } = harness([at('b', 'F2', 600, 900)], 0);
+    el.refuse();
+    tick();
+    expect(store.getState()).toMatchObject({
+      failed: 'b',
+      playing: false,
+      starting: null,
+      position: 600,
+    });
+
+    store.getState().toggle();
+    el.arriveMetadata();
+    for (let i = 0; i < 10; i++) tick();
+    expect(store.getState()).toMatchObject({ failed: null, playing: true });
+    expect(store.getState().position).toBeCloseTo(601, 5);
+  });
+
   it('seeks to the segment once its metadata arrives, and plays that segment', () => {
     const { el, store, tick } = harness([at('b', 'F2', 600, 900)], 0);
     expect(el.currentTime).toBe(0);

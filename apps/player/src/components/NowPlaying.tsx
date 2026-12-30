@@ -6,6 +6,7 @@
  * music player puts lyrics, and Up next shares the same tabs rather than
  * living in a second panel nobody could see at the same time.
  */
+import { LOAD_FAILED_RETRY } from '@kp/playback';
 import { Button } from '@kp/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@kp/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@kp/ui/tabs';
@@ -46,6 +47,7 @@ function Body({
   header?: boolean;
 }) {
   const current = usePlayer((s) => s.current);
+  const failed = usePlayer((s) => s.failed !== null && s.failed === s.current?.id);
   const [tab, setTab] = useState('lyrics');
   if (!current) return null;
 
@@ -122,6 +124,11 @@ function Body({
 
       {transport ? (
         <div className="flex shrink-0 flex-col items-center gap-2 border-t border-border px-4 pb-5 pt-3">
+          {failed ? (
+            <p role="alert" className="text-sm text-destructive">
+              {LOAD_FAILED_RETRY}
+            </p>
+          ) : null}
           <SeekBar />
           {/* The heart rides with the transport rather than up beside the
               title. Saving a shabad is something you do while listening to it,

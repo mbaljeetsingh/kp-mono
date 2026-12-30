@@ -1,5 +1,6 @@
 import { useShuffle } from '@kp/api';
 import { clock, elapsedIn, progressPct, segmentTotal } from '@kp/core';
+import { LOAD_FAILED } from '@kp/playback';
 import { useRouter } from 'expo-router';
 import { Heart, Music, Pause, Play, Shuffle, SkipForward } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -31,6 +32,7 @@ export function MiniPlayer() {
   const duration = usePlayer((s) => s.duration);
   // Audio streams from sgpc.net, so a tap can be followed by seconds of silence.
   const starting = usePlayer((s) => s.starting !== null && s.starting === s.current?.id);
+  const failed = usePlayer((s) => s.failed !== null && s.failed === s.current?.id);
   const { favorites } = useSession();
 
   if (!current) return <IdleMiniPlayer />;
@@ -57,12 +59,21 @@ export function MiniPlayer() {
             <Text numberOfLines={1} className="text-sm font-semibold text-foreground">
               {current.title}
             </Text>
-            <Text numberOfLines={1} className="text-xs tabular-nums text-muted-foreground">
-              {current.isLive
-                ? 'LIVE'
-                : `${clock(elapsedIn(current, position))} / ${clock(
-                    segmentTotal(current, duration)
-                  )}`}
+            <Text
+              numberOfLines={1}
+              // Only then: the clock changes every second, and TalkBack would read each one.
+              accessibilityLiveRegion={failed ? 'polite' : 'none'}
+              className={
+                failed ? 'text-xs text-destructive' : 'text-xs tabular-nums text-muted-foreground'
+              }
+            >
+              {failed
+                ? LOAD_FAILED
+                : current.isLive
+                  ? 'LIVE'
+                  : `${clock(elapsedIn(current, position))} / ${clock(
+                      segmentTotal(current, duration)
+                    )}`}
             </Text>
           </View>
         </Pressable>
