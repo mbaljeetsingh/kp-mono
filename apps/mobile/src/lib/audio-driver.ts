@@ -65,11 +65,18 @@ export function createNativeAudioDriver(
   let settling: { id: number; startAt: number; seeking: boolean; play: boolean } | null = null;
   let loads = 0;
 
+  /** The loaded source has opened, so it can be sought in rather than fetched again. */
+  let ready = false;
+  /** It will not, and what it reports is about nothing, unless it opens after all. */
+  let broken = false;
+
   /*
-   * How long a load may settle before status flows again regardless. A source
-   * that never loads — a file sgpc.net has moved, a dropped connection — would
-   * otherwise swallow every status and every play for good: the store stuck
-   * on "starting", the play button dead.
+   * How long a source may take to open before it is called failed, and then how
+   * long its seek may take before status flows again regardless. One that never
+   * loads — a dropped connection, a server that does not answer — would otherwise
+   * swallow every status and every play for good: the store stuck on "starting",
+   * the play button dead. It is left to arrive if it still can, and then starts at
+   * the shabad.
    */
   const SETTLE_TIMEOUT_MS = 15_000;
 
@@ -90,12 +97,36 @@ export function createNativeAudioDriver(
     if (play) player?.play();
   }
 
+  function giveUp(id: number) {
+    if (settling?.id !== id || settling.seeking || broken) return;
+    onStatus({ position: 0, duration: 0, playing: false, failed: true });
+  }
+
+  /** Timed from here, not from the load: a file can take most of that to open. */
+  function seekThenSettle(id: number, startAt: number) {
+    setTimeout(() => settle(id), SETTLE_TIMEOUT_MS);
+    void player?.seekTo(startAt).finally(() => settle(id));
+  }
+
   function create(url: string): AudioPlayer {
     const next = createAudioPlayer(
       { uri: url },
       { updateInterval: UPDATE_INTERVAL_MS, keepAudioSessionActive: true }
     );
     next.addListener('playbackStatusUpdate', (status) => {
+      // Said in one status only: the ones after it carry no error, and 0:00. It can
+      // be the last source's, already on its way when this one was swapped in. So
+      // `settling` stays, and a source that does open is played after all.
+      if (status.error) {
+        broken = true;
+        onStatus({ position: 0, duration: 0, playing: false, failed: true });
+        return;
+      }
+      if (status.isLoaded) {
+        ready = true;
+        broken = false;
+      }
+      if (broken) return;
       if (settling) {
         if (!status.isLoaded || settling.seeking) return;
         const { id, startAt } = settling;
@@ -105,7 +136,7 @@ export function createNativeAudioDriver(
           // A seek before the file reports itself loaded is dropped, and
           // playback would begin at 0:00 of the file rather than at the shabad.
           settling.seeking = true;
-          void next.seekTo(startAt).finally(() => settle(id));
+          seekThenSettle(id, startAt);
         }
         return;
       }
@@ -170,9 +201,14 @@ export function createNativeAudioDriver(
     return nowPlaying?.whole ?? nowPlaying?.segment;
   }
 
-  function load(archiveUrl: string, recordingStartAt: number, nowPlaying?: NowPlaying) {
+  function load(
+    archiveUrl: string,
+    recordingStartAt: number,
+    nowPlaying?: NowPlaying,
+    again = false
+  ) {
     const id = ++loads;
-    setTimeout(() => settle(id), SETTLE_TIMEOUT_MS);
+    setTimeout(() => giveUp(id), SETTLE_TIMEOUT_MS);
 
     const kept = keptSlice(nowPlaying);
     const local = localSource(archiveUrl, kept);
@@ -180,10 +216,14 @@ export function createNativeAudioDriver(
     clockOffset = local ? (kept?.start ?? 0) : 0;
     const startAt = Math.max(0, recordingStartAt - clockOffset);
 
-    if (player && url === loadedUrl) {
+    const same = player !== null && url === loadedUrl && !again;
+    if (same && settling && !ready) {
+      // Still opening, for another shabad of the same recording.
+      settling = { id, startAt, seeking: false, play: false };
+    } else if (same && ready) {
       // The next shabad is often in the same recording: seek, don't reload.
       settling = { id, startAt, seeking: true, play: false };
-      void player.seekTo(startAt).finally(() => settle(id));
+      seekThenSettle(id, startAt);
     } else if (player) {
       settling = { id, startAt, seeking: false, play: false };
       // Paused first: on iOS, expo-audio resumes a source swapped in while
@@ -191,6 +231,8 @@ export function createNativeAudioDriver(
       // that. A station whose connection was given up on came on anyway.
       // Whether it plays is `settle`'s call, through `settling.play`.
       player.pause();
+      ready = false;
+      broken = false;
       player.replace({ uri: url });
     } else {
       settling = { id, startAt, seeking: false, play: false };

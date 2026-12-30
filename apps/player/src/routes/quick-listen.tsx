@@ -22,6 +22,7 @@ import {
   segmentTotal,
   type Playable,
 } from '@kp/core';
+import { LOAD_FAILED } from '@kp/playback';
 import { useCanGoBack, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { AudioLines, LoaderCircle, Pause, Play, SkipForward, X } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -285,9 +286,10 @@ function Marks({ index, total }: { index: number; total: number }) {
 }
 
 function LineClock() {
-  const text = usePlayer(
-    (s) =>
-      `${clock(elapsedIn(s.current, s.position))} / ${clock(segmentTotal(s.current, s.duration))}`
+  const text = usePlayer((s) =>
+    s.failed !== null
+      ? LOAD_FAILED
+      : `${clock(elapsedIn(s.current, s.position))} / ${clock(segmentTotal(s.current, s.duration))}`
   );
   return <span className="text-[13px] tabular-nums text-white/90">{text}</span>;
 }

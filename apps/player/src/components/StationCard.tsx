@@ -6,6 +6,7 @@
  * appears to do nothing is worse than saying "off air".
  */
 import { stationPlayable, type Station } from '@kp/core';
+import { LOAD_FAILED } from '@kp/playback';
 import { Radio } from 'lucide-react';
 
 import { LiveBadge } from '~/components/LiveBadge';
@@ -17,6 +18,7 @@ export function StationCard({ station, featured }: { station: Station; featured?
   const currentId = usePlayer((s) => s.current?.id);
   const playing = usePlayer((s) => s.playing);
   const starting = usePlayer((s) => s.starting);
+  const failed = usePlayer((s) => s.failed === playable.id);
 
   const isCurrent = currentId === playable.id;
   const isStarting = starting === playable.id;
@@ -54,14 +56,14 @@ export function StationCard({ station, featured }: { station: Station; featured?
           "selected but not playing" is equally true of a station the listener
           deliberately stopped, which left cards reading Connecting for as long
           as they stayed selected. */}
-      {isStarting ? (
+      {isStarting || failed ? (
         <span
           className={cn(
             'shrink-0 text-xs',
             featured ? 'text-live-card-foreground/80' : 'text-muted-foreground'
           )}
         >
-          Connecting…
+          {failed ? LOAD_FAILED : 'Connecting…'}
         </span>
       ) : isCurrent && playing ? (
         <LiveBadge onLiveCard={featured} />

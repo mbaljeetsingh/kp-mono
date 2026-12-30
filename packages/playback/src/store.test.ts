@@ -10,7 +10,7 @@ import { createPlayerStore } from './store';
 function fakeDriver() {
   const calls: string[] = [];
   const driver: AudioDriver = {
-    load: (url, at) => calls.push(`load ${url}@${at}`),
+    load: (url, at, _, again) => calls.push(`load ${url}@${at}${again ? ' again' : ''}`),
     play: () => calls.push('play'),
     pause: () => calls.push('pause'),
     seek: (s) => calls.push(`seek ${s}`),
@@ -790,6 +790,16 @@ describe('quick listen', () => {
     expect(store.getState().starting).toBe('a');
   });
 
+  it('loads the shabad for Play in full when its line would not load', () => {
+    store.getState().quickListen([shabad('a')]);
+    const { position } = store.getState();
+    store.getState().onStatus({ position: 0, duration: 0, playing: false, failed: true });
+    fake.calls.length = 0;
+    store.getState().playInFull();
+    expect(fake.calls).toEqual([`load https://x/a.mp3@${position} again`, 'play']);
+    expect(store.getState()).toMatchObject({ starting: 'a', failed: null });
+  });
+
   it('stops a line when the page closes, and leaves a whole shabad playing', () => {
     store.getState().quickListen([shabad('a'), shabad('b')]);
     fake.calls.length = 0;
@@ -816,5 +826,93 @@ describe('quick listen', () => {
     store.getState().swapCurrent(shabad('z'));
     expect(store.getState().quick).toBeNull();
     expect(store.getState().items).toEqual([shabad('z')]);
+  });
+});
+
+describe('a load that comes to nothing', () => {
+  const failed = { position: 0, duration: 0, playing: false, failed: true };
+  const playing = (position: number) => ({ position, duration: 4000, playing: true });
+
+  it('stops the spinner and says so', () => {
+    store.getState().play(segment('a', 600, 900));
+    store.getState().onStatus(failed);
+    expect(store.getState()).toMatchObject({ starting: null, playing: false, failed: 'a' });
+  });
+
+  it('loads again on Play, from where it was', () => {
+    store.getState().play(segment('a', 600, 900));
+    store.getState().onStatus(playing(700));
+    store.getState().onStatus(failed);
+    // What the dead source goes on to report is not where the listener was.
+    store.getState().onStatus({ position: 0, duration: 0, playing: false });
+    expect(store.getState().position).toBe(700);
+
+    store.getState().toggle();
+    expect(fake.calls.slice(-2)).toEqual(['load https://x/a.mp3@700 again', 'play']);
+    expect(store.getState()).toMatchObject({ starting: 'a', failed: null });
+
+    store.getState().onStatus(playing(701));
+    store.getState().toggle();
+    store.getState().toggle();
+    // Loaded now, so resuming does not fetch it a third time.
+    expect(fake.calls.slice(-2)).toEqual(['pause', 'play']);
+  });
+
+  it('does not run on through the queue', () => {
+    store.getState().playList([segment('a', 0, 10), segment('b', 0, 10)], 0);
+    store.getState().onStatus(failed);
+    expect(store.getState().current?.id).toBe('a');
+  });
+
+  it('is forgotten when something else starts', () => {
+    store.getState().playList([segment('a', 0, 10), segment('b', 0, 10)], 0);
+    store.getState().onStatus(failed);
+    store.getState().next();
+    expect(store.getState()).toMatchObject({ starting: 'b', failed: null });
+  });
+
+  it('says so when nothing arrives in time, and takes it back if it was only slow', () => {
+    vi.useFakeTimers();
+    try {
+      store.getState().play(segment('a', 600, 900));
+      vi.advanceTimersByTime(15_000);
+      expect(store.getState()).toMatchObject({ starting: null, failed: 'a', position: 600 });
+      store.getState().onStatus(playing(600));
+      expect(store.getState()).toMatchObject({ playing: true, failed: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tells the driver to fetch again when a paused file never comes back', () => {
+    vi.useFakeTimers();
+    try {
+      store.getState().play(segment('a', 600, 900));
+      store.getState().onStatus(playing(700));
+      store.getState().toggle();
+      store.getState().toggle();
+      vi.advanceTimersByTime(15_000);
+      expect(store.getState().failed).toBe('a');
+      store.getState().toggle();
+      expect(fake.calls.slice(-2)).toEqual(['load https://x/a.mp3@700 again', 'play']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is quiet about a restored queue, but still loads it again when asked', async () => {
+    const storage = memoryStorage();
+    const item = segment('a', 600, 900);
+    await storage.setItem('kp:queue', JSON.stringify({ items: [item], index: 0 }));
+    const restored = createPlayerStore({ storage });
+    restored.getState().attach(fake.driver);
+    await restored.getState().hydrate();
+    const load = 'load https://x/a.mp3@600';
+    expect(fake.calls).toEqual([load]);
+
+    restored.getState().onStatus(failed);
+    expect(restored.getState().failed).toBeNull();
+    restored.getState().toggle();
+    expect(fake.calls).toEqual([load, `${load} again`, 'play']);
   });
 });

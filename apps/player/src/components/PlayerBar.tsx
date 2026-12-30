@@ -6,6 +6,7 @@
  * full player, which is the gesture people already expect from every other
  * music app; the controls stop that from firing so a tap on Play is a play.
  */
+import { LOAD_FAILED } from '@kp/playback';
 import { ChevronUp, Music } from 'lucide-react';
 import { useState } from 'react';
 
@@ -21,6 +22,7 @@ import { usePlayer } from '~/lib/player';
 
 export function PlayerBar() {
   const current = usePlayer((s) => s.current);
+  const failed = usePlayer((s) => s.failed !== null && s.failed === s.current?.id);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   // Nothing loaded is a way in rather than a dead strip of controls.
@@ -67,9 +69,15 @@ export function PlayerBar() {
                   out of alignment whenever a station was playing. */}
                 <span className="flex min-w-0 items-center gap-2">
                   {current.isLive ? <LiveBadge /> : null}
-                  <span className="truncate text-xs text-muted-foreground">
-                    {current.subtitle ?? current.artist}
-                  </span>
+                  {failed ? (
+                    <span role="alert" className="truncate text-xs text-destructive">
+                      {LOAD_FAILED}
+                    </span>
+                  ) : (
+                    <span className="truncate text-xs text-muted-foreground">
+                      {current.subtitle ?? current.artist}
+                    </span>
+                  )}
                 </span>
               </span>
               <ChevronUp className="size-4 shrink-0 text-muted-foreground lg:hidden" />
