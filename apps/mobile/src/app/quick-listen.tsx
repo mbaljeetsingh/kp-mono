@@ -21,6 +21,7 @@ import {
   segmentTotal,
   type Playable,
 } from '@kp/core';
+import { LOAD_FAILED } from '@kp/playback';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AudioLines, Heart, Pause, Play, SkipForward, X } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -410,9 +411,10 @@ function Marks({ index, total }: { index: number; total: number }) {
 }
 
 function LineClock() {
-  const text = usePlayer(
-    (s) =>
-      `${clock(elapsedIn(s.current, s.position))} / ${clock(segmentTotal(s.current, s.duration))}`
+  const text = usePlayer((s) =>
+    s.failed !== null
+      ? LOAD_FAILED
+      : `${clock(elapsedIn(s.current, s.position))} / ${clock(segmentTotal(s.current, s.duration))}`
   );
   return <Text className="text-[13px] tabular-nums text-white/90">{text}</Text>;
 }

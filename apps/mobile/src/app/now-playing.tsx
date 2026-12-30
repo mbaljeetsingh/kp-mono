@@ -17,6 +17,7 @@ import {
   REPEAT_LABELS,
   shuffleAction,
 } from '@kp/core';
+import { LOAD_FAILED_RETRY } from '@kp/playback';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
@@ -73,6 +74,7 @@ export default function NowPlayingScreen() {
   const playing = usePlayer((s) => s.playing);
   // Audio streams from sgpc.net, so a tap can be followed by seconds of silence.
   const starting = usePlayer((s) => s.starting !== null && s.starting === s.current?.id);
+  const failed = usePlayer((s) => s.failed !== null && s.failed === s.current?.id);
   const position = usePlayer((s) => s.position);
   const duration = usePlayer((s) => s.duration);
   const repeat = usePlayer((s) => s.repeat);
@@ -554,6 +556,11 @@ export default function NowPlayingScreen() {
       </ScrollView>
 
       <View className="gap-4 px-5 pb-4 pt-3">
+        {failed ? (
+          <Text accessibilityRole="alert" className="text-center text-sm text-destructive">
+            {LOAD_FAILED_RETRY}
+          </Text>
+        ) : null}
         {/* A broadcast has no timeline to scrub, and it already says LIVE beside
             the title. Nothing is drawn rather than an inert track: a greyed-out
             bar still claims there is a length to be part-way through. */}
