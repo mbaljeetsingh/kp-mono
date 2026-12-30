@@ -108,6 +108,8 @@ export interface PlayerState {
   next(): void;
   previous(): void;
   seek(seconds: number): void;
+  /** Seek, and start if paused: for a press that asks to hear that moment, not to move to it. */
+  playFrom(seconds: number): void;
   addToQueue(item: Playable): void;
   /** Random shabads behind what is queued, leaving what is playing alone. */
   addRandomToQueue(rows: readonly Playable[]): void;
@@ -531,6 +533,15 @@ export function createPlayerStore({
       seek(seconds) {
         driver?.seek(seconds);
         set({ position: seconds });
+      },
+
+      playFrom(seconds) {
+        // Something was asked to sound, so an answer still on its way is out of date.
+        asked++;
+        get().seek(seconds);
+        const { current, playing, starting } = get();
+        // Still connecting is already on its way: `toggle` would take it as giving up.
+        if (!playing && starting !== current?.id) get().toggle();
       },
 
       addToQueue(item) {

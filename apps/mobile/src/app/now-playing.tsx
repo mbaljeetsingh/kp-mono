@@ -13,9 +13,12 @@ import {
   inFull,
   isAligned,
   joinedVerseSegments,
+  jumpToLine,
+  pendingJump,
   playableTile,
   REPEAT_LABELS,
   shuffleAction,
+  type LineJump,
 } from '@kp/core';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -106,9 +109,14 @@ export default function NowPlayingScreen() {
   const shabadId = current?.shabadId ?? lookedUp;
   const query = useShabadText(BANIDB_BASE, shabadId, useSavedShabadText(shabadId));
   const lines = query.data?.verses ?? [];
+  /** The last line pressed, which stays lit until it is sung. */
+  const [pressed, setJump] = useState<LineJump | null>(null);
+  const jump = pendingJump(pressed, current, position);
+  // Forgotten for good, not only passed over: the same moment may come round again.
+  if (jump !== pressed) setJump(jump);
   // Timings belong to the tagged rendition, so a looked-up shabad lights
   // nothing — there is nothing aligning it to this audio.
-  const lit = current?.shabadId ? highlightVerseId(current, position) : null;
+  const lit = current?.shabadId ? highlightVerseId(current, position, jump) : null;
 
   const [tab, setTab] = useState<'lyrics' | 'queue'>('lyrics');
   // Paired with the track, as `pick` is: a search is for the line playing now. The
@@ -222,6 +230,19 @@ export default function NowPlayingScreen() {
       scrollToAnchor(anchorRef.current);
     }, READER_HOLD_MS);
   }, [scrollToAnchor]);
+
+  const playLine = (to: LineJump) => {
+    setJump(to);
+    playerActions.playFrom(to.to);
+    // Whoever dragged here to find the line has found it: back to following, from
+    // this line, even if it was lit already.
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    draggedAt.current = 0;
+    // oxlint-disable-next-line react-hooks-js/immutability
+    scrolledTo.current = null;
+    scrollToAnchor(to.verseId);
+  };
 
   useEffect(
     () => () => {
@@ -527,19 +548,23 @@ export default function NowPlayingScreen() {
                 scrollToAnchor(anchorId);
               }}
             >
-              {lines.map((line) => (
-                <ReadAlongLine
-                  key={line.verseId}
-                  segments={joinedVerseSegments(line, readAlong)}
-                  transliteration={
-                    readAlong.transliteration ? line.transliteration?.english : undefined
-                  }
-                  translation={line.translation?.en?.bdb}
-                  textSize={readAlong.textSize}
-                  lit={line.verseId === lit}
-                  onLayout={(e) => rememberLine(line.verseId, e.nativeEvent.layout.y)}
-                />
-              ))}
+              {lines.map((line) => {
+                const to = jumpToLine(current, line.verseId, position, jump);
+                return (
+                  <ReadAlongLine
+                    key={line.verseId}
+                    segments={joinedVerseSegments(line, readAlong)}
+                    transliteration={
+                      readAlong.transliteration ? line.transliteration?.english : undefined
+                    }
+                    translation={line.translation?.en?.bdb}
+                    textSize={readAlong.textSize}
+                    lit={line.verseId === lit}
+                    onPress={to ? () => playLine(to) : undefined}
+                    onLayout={(e) => rememberLine(line.verseId, e.nativeEvent.layout.y)}
+                  />
+                );
+              })}
             </View>
 
             {/* Said once, at the foot, so nobody reads a static highlight as a bug.

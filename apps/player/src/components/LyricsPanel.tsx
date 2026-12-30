@@ -6,15 +6,27 @@
  * read well but was the wrong default: a shabad is a poem you follow, so the
  * lines already sung and the ones coming are the context that makes the lit
  * one mean anything.
+ *
+ * Pressing a line plays it from the next time it is sung (see `jumpToLine`).
  */
-import { highlightVerseId, isAligned, versePieces, type ReadAlongTextSize } from '@kp/core';
+import {
+  clock,
+  elapsedIn,
+  highlightVerseId,
+  isAligned,
+  jumpToLine,
+  pendingJump,
+  versePieces,
+  type LineJump,
+  type ReadAlongTextSize,
+} from '@kp/core';
 import { useShabadText, useWithTimings } from '@kp/api';
 import { ShabadSearch } from '@kp/ui/app/shabad-search';
 import { Button } from '@kp/ui/button';
-import { X } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Play, X } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 
-import { usePlayer } from '~/lib/player';
+import { playerActions, usePlayer } from '~/lib/player';
 import { BANIDB_BASE } from '~/lib/links';
 import { useReadAlongOptions } from '~/lib/read-along-options';
 import { useSearchScript } from '~/lib/search-script';
@@ -67,9 +79,15 @@ export function LyricsPanel({ className }: { className?: string }) {
   const query = useShabadText(BANIDB_BASE, shabadId);
   const lines = query.data?.verses ?? [];
 
+  /** The last line pressed, which stays lit until it is sung. */
+  const [pressed, setJump] = useState<LineJump | null>(null);
+  const jump = pendingJump(pressed, current, position);
+  // Forgotten for good, not only passed over: the same moment may come round again.
+  if (jump !== pressed) setJump(jump);
+
   // Timings belong to the tagged rendition, so a looked-up shabad lights
   // nothing — there is nothing aligning it to this audio.
-  const lit = current?.shabadId ? highlightVerseId(current, position) : null;
+  const lit = current?.shabadId ? highlightVerseId(current, position, jump) : null;
 
   /**
    * Where the scroll goes. Falls back to the tagger's anchor when nothing is
@@ -122,6 +140,20 @@ export function LyricsPanel({ className }: { className?: string }) {
     },
     []
   );
+
+  function playLine(to: LineJump, event: MouseEvent) {
+    // The end of a drag to select a line is a click too. The keyboard's has no detail.
+    if (event.detail > 0 && window.getSelection()?.type === 'Range') return;
+    setJump(to);
+    playerActions.playFrom(to.to);
+
+    // Whoever scrolled here to find the line has found it: back to following. The
+    // effect below does the scrolling, but not when this line was lit already.
+    readerScrolledAt.current = 0;
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    if (to.verseId === anchorId) follow();
+  }
 
   // `lines.length` too: the anchor is often known before BaniDB has answered,
   // and an effect keyed on the anchor alone would fire once, find no element,
@@ -192,14 +224,22 @@ export function LyricsPanel({ className }: { className?: string }) {
       <div className="flex flex-col gap-3">
         {lines.map((line) => {
           const isLit = line.verseId === lit;
+          const to = jumpToLine(current, line.verseId, position, jump);
           return (
+            // The whole line for a pointer; the button in it is for the keyboard and
+            // for screen readers, so that the line itself stays text to read and copy.
             <p
               key={line.verseId}
               ref={line.verseId === anchorId ? anchor : undefined}
+              // The second of two quick presses would select a word, and be taken for a
+              // drag. Dragging to select still works.
+              onMouseDown={to ? (event) => event.detail > 1 && event.preventDefault() : undefined}
+              onClick={to ? (event) => playLine(to, event) : undefined}
               className={cn(
                 // The edge is on every line, transparent, so lighting one never
                 // shifts the text beside it.
-                'rounded-r-md border-l-2 px-3 py-1.5 font-gurbani text-verse transition-colors',
+                'group relative rounded-r-md border-l-2 px-3 py-1.5 font-gurbani text-verse transition-colors',
+                to && 'cursor-pointer hover:bg-accent active:bg-accent',
                 LINE_SIZE[options.textSize],
                 // Larivaar has no spaces to wrap at. It wraps between its words, but
                 // one drawn whole (see `verseSegments`) is wider than the panel.
@@ -227,7 +267,8 @@ export function LyricsPanel({ className }: { className?: string }) {
                 <span
                   className={cn(
                     'mt-0.5 block font-sans text-xs font-normal italic',
-                    isLit ? 'text-muted-foreground' : 'text-verse-translation'
+                    isLit ? 'text-muted-foreground' : 'text-verse-translation',
+                    to && 'group-hover:text-muted-foreground'
                   )}
                 >
                   {line.transliteration.english}
@@ -237,12 +278,27 @@ export function LyricsPanel({ className }: { className?: string }) {
                 <span
                   className={cn(
                     'mt-0.5 block font-sans text-xs font-normal',
-                    // verse-translation is 3.8:1 on the lit line's blue.
-                    isLit ? 'text-muted-foreground' : 'text-verse-translation'
+                    // verse-translation is 3.8:1 on the lit line's blue, and no better on the tint
+                    // under the pointer.
+                    isLit ? 'text-muted-foreground' : 'text-verse-translation',
+                    to && 'group-hover:text-muted-foreground'
                   )}
                 >
                   {line.translation.en.bdb}
                 </span>
+              ) : null}
+              {/* Over the line's top edge, not in it: a long line fills its row. No
+                  handler of its own, since its click is the line's. Never selected, or
+                  copying a few lines would take the times nobody can see with them. */}
+              {to ? (
+                <button
+                  type="button"
+                  aria-label={`Play this line from ${clock(elapsedIn(current, to.to))}`}
+                  className="pointer-events-none absolute -top-2.5 right-2 flex select-none items-center gap-1 rounded-full bg-primary px-2 py-0.5 font-sans text-xs font-semibold tabular-nums text-primary-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <Play className="size-2.5 fill-current" />
+                  {clock(elapsedIn(current, to.to))}
+                </button>
               ) : null}
             </p>
           );

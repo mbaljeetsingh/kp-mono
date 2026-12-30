@@ -73,6 +73,7 @@ export const playerActions = {
   next: () => playerStore.getState().next(),
   previous: () => playerStore.getState().previous(),
   seek: (seconds: number) => playerStore.getState().seek(seconds),
+  playFrom: (seconds: number) => playerStore.getState().playFrom(seconds),
   addToQueue: (...args: Parameters<PlayerState['addToQueue']>) =>
     playerStore.getState().addToQueue(...args),
   cycleRepeat: () => playerStore.getState().cycleRepeat(),
