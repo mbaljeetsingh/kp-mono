@@ -12,18 +12,22 @@ begin;
 set local search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(13);
 
--- The real rows: a base spelled wrong moves nothing, and nothing says so.
+-- The real rows. One spelled wrong moves nothing; one a folder short or long points at
+-- files that are not there; and nothing says so. Right, it begins every address of its
+-- tree, and none of another's.
 select is_empty(
-  $$select tree from audio_base_urls b where not exists
-    (select from tracks t where t.tree = b.tree and starts_with(t.url, b.crawled_from))$$,
-  'each base is how the addresses of its tree begin');
+  $$select distinct b.tree from audio_base_urls b join tracks t
+    on starts_with(t.url, b.crawled_from) <> (t.tree = b.tree)$$,
+  'each base begins every address of its tree, and none of another');
 
 -- From here its own, so that moving the real one fails nothing.
 delete from audio_base_urls;
 insert into audio_base_urls (tree, crawled_from, plays_from) values
-  ('ragiwise', 'https://sgpc.net/ragiwise/', 'https://plays.test/audio/');
+  ('ragiwise', 'https://sgpc.net/ragiwise/', 'https://plays.test/audio/'),
+  -- Wide enough to begin the addresses of the other trees too.
+  ('daywise', 'https://sgpc.net/', 'https://wider.test/');
 
 insert into tracks (id, tree, url, raw_filename) values
   ('kp-test-moved', 'ragiwise', 'https://sgpc.net/ragiwise/Bhai%20A/A%20%288.00%20am%29.mp3', 'a.mp3'),
@@ -48,6 +52,9 @@ create temp table signed_out on commit drop as
   select track_id, url from shabads where track_id like 'kp-test-%';
 reset role;
 
+select is(
+  (select count(*) from signed_out), 3::bigint,
+  'each is listed once, though another tree''s base begins it as well');
 select is(
   (select url from signed_out where track_id = 'kp-test-moved'),
   'https://plays.test/audio/Bhai%20A/A%20%288.00%20am%29.mp3',
