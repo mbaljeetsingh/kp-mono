@@ -29,6 +29,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { useMMKVString } from 'react-native-mmkv';
 
 import { BANIDB_BASE } from './links';
+import { isOnline } from './network';
 import { mmkv } from './storage';
 import { supabase } from './supabase';
 
@@ -134,8 +135,13 @@ export function useIsDownloading(id: string): boolean {
   );
 }
 
-async function fetchSlice(item: Playable): Promise<void> {
-  if (!canDownload(item)) throw new Error('Only a tagged shabad can be downloaded.');
+async function fetchSlice(asked: Playable): Promise<void> {
+  if (!canDownload(asked)) throw new Error('Only a tagged shabad can be downloaded.');
+  // The Downloaded tab hands over the copy it kept, with the address of its day: removed
+  // there after the archive moved, a shabad could not be downloaded again. Not asked for
+  // offline, where the client tries again for seven seconds before it gives up.
+  const today = isOnline() ? await shabadById(supabase, asked.id).catch(() => null) : null;
+  const item = { ...asked, url: today?.url ?? asked.url };
   const layout = await layoutOf(item.url);
   const { from, to } = sliceBytes(layout, item.startSec!, item.endSec!);
 
