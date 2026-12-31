@@ -5,6 +5,7 @@ import {
   hasReachedEnd,
   linkStartPosition,
   progressPct,
+  sameRecording,
   seekTargetForPct,
   segmentEnd,
   segmentStart,
@@ -37,6 +38,20 @@ describe('segment bounds', () => {
   it('falls back to the file duration when nothing is tagged', () => {
     expect(segmentEnd(whole, 4200)).toBe(4200);
     expect(segmentEnd(segment, 4200)).toBe(2575);
+  });
+});
+
+describe('sameRecording', () => {
+  const file = 'Bhai%20A/Bhai%20A%20%288.00%20am%29%2001-01-2026.mp3';
+  const crawled = `https://sgpc.net/ragiwise/${file}`;
+
+  it('knows a recording wherever it plays from', () => {
+    expect(sameRecording(crawled, `https://kirtan.sgpc.net/api/ragi-audio.php/${file}`)).toBe(true);
+  });
+
+  it('does not take one for another', () => {
+    expect(sameRecording(crawled, crawled.replace('01-01', '02-01'))).toBe(false);
+    expect(sameRecording(crawled, crawled.replace('Bhai%20A/', 'Bhai%20B/'))).toBe(false);
   });
 });
 

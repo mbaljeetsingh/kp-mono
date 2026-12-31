@@ -18,6 +18,7 @@ import {
   inFull,
   isExpectedSlice,
   readMp3Layout,
+  sameRecording,
   sliceBytes,
   withTimings,
   type Mp3Layout,
@@ -258,7 +259,7 @@ function findLocal(url: string, segment: { start: number; end: number }): File |
     end: item.endSec,
   }));
   const held = [...slices, ...(open ? [open] : [])].find(
-    (at) => at.url === url && at.start === segment.start && at.end === segment.end
+    (at) => sameRecording(at.url, url) && at.start === segment.start && at.end === segment.end
   );
   if (!held) return null;
   // Gone from under the record (the listener cleared storage, say): play from

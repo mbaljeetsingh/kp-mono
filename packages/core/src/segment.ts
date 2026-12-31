@@ -42,6 +42,16 @@ export function segmentTotal(item: Playable | null, duration: number): number {
 }
 
 /**
+ * Whether two addresses are one recording, told by its folder and file name: all that
+ * stays when SGPC moves the archive. A download keeps the address it was made from and
+ * a list gives today's, so compared whole, a move loses every download made before it.
+ */
+export function sameRecording(a: string, b: string): boolean {
+  const file = (url: string) => url.split('/').slice(-2).join('/');
+  return file(a) === file(b);
+}
+
+/**
  * Position as a percentage of the segment, clamped.
  *
  * Clamped because a long file after a short one keeps the old duration as the
