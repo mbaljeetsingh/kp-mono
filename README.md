@@ -204,8 +204,14 @@ A build without the two `VITE_*` variables throws on first load, because
 
 ## Notes
 
-- **Audio is never proxied.** It streams straight from sgpc.net, which serves
-  `206` with `accept-ranges: bytes` behind Cloudflare from any origin.
+- **Audio is never proxied.** It streams straight from SGPC, whose servers answer
+  `206` with `accept-ranges: bytes`. Since 30 December 2026 the ragi-wise files
+  play from `kirtan.sgpc.net`, and only in the phone app: a browser on another
+  site gets `403`, unless Cloudflare still has a copy from somebody else's play.
+- **Where a tree plays from is one row to edit**, in `audio_base_urls`, with no
+  app update. If the old address comes back, delete the row: it plays on the web
+  as well. The workbench, the scan and the aligner read `tracks.url`, which the
+  row does not change.
 - **Track ids are keyed on listing metadata, never on the URL.** SGPC has
   reorganised this archive once already; URL-keyed ids would strand every tag on
   the next move. Worth stating the limit precisely, because "content-keyed" over-
